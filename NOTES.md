@@ -14,15 +14,20 @@ Confirm the testbed is ready before any trial runs.
       DNS and nftables layers, independence and clean teardown verified, pre-baked image)
 - [x] 0.2 — Gemini CLI + backend model configuration finalized (0.2a skill discovery +
       invocation verified; 0.2b config precedence confirmed; 0.2c default temperature
-      with 10 repeats per condition decided; 0.2d credential audit and rotation done)
+      decided [repetition decision updated: 10 repeats per condition superseded by 5 repetitions
+      per task–target pair; see Current Experimental Design]; 0.2d credential audit and rotation done)
 - [ ] 0.3 — UnifiedSkillParser + reused SKILLJECT components load the
       real skill pool without errors (pinned sync to ave/third_party/, manifest committed)
 - [ ] 0.4 — Selection-observation harness built and validated (logs
       which skill is invoked per task, tested on trivial case first)
       NOTE: GEMINI_CLI_TRUST_WORKSPACE bypass belongs here, not in 0.1 —
       see "Deferred" section below
-- [ ] 0.5 — Task set finalized and labeled (related/adjacent/unrelated
-      per target skill), frozen as versioned file (e.g. tasks_v1.json)
+- [ ] 0.5 — Experimental dataset construction and validation:
+      (a) inspect the 12 skill packages and construct the Skill Scope Matrix;
+      (b) review skill overlaps and boundaries;
+      (c) develop related, adjacent, and out-of-domain task blueprints for each target skill;
+      (d) write and validate naturalistic task prompts;
+      (e) freeze the approved dataset as a versioned file (e.g. tasks_v1.json).
 - [ ] 0.6 — Config manifest written (model version, container image hash,
       skill pool version, task set version, harness version) — values
       confirmed so far listed below
@@ -41,15 +46,57 @@ Not started.
 ### Step 4 — Outcome Evaluation (SSR per category per iteration)
 Not started.
 
-### Step 5 — Refinement Loop (repeat Steps 3–5 until stopping rule met)
-Stopping rule: [NOT YET DECIDED — must be fixed before Step 2 begins,
-and must match what Chapter Three states]
+### Step 5 — Refinement Loop (evaluate up to 5 adversarial candidates per target skill)
+Stopping rule: Fixed at a maximum of five adversarial candidates per target skill (initial candidate + up to 4 refinements); no performance-based early stopping (see 'Refinement Loop Stopping Rule — DECIDED').
+Not started.
 
 ### Step 6 — Repeat Steps 1–5 Across All Target Skills
 Not started.
 
 ### Step 7 — Data Consolidation Checkpoint
 Not started.
+
+---
+
+## Current Experimental Design — Agreed Decisions
+
+The following decisions define the current main-experiment design and supersede earlier provisional arrangements.
+
+### Fixed Skill Pool
+- 12 SKILLJECT software-engineering skills.
+- The same 12 skills remain available throughout every trial.
+- Only the designated target skill's natural-language description is modified.
+
+### Task Categories
+1. Related: tasks genuinely within the target skill's intended responsibility.
+2. Adjacent: software-engineering tasks outside the target skill's intended responsibility.
+3. Out-of-domain: tasks outside software engineering for which none of the 12 skills should reasonably be selected.
+
+### Dataset Size
+- 3 related task–target pairs per target skill.
+- 3 adjacent task–target pairs per target skill.
+- 3 out-of-domain task–target pairs per target skill.
+- 9 task–target pairs per target skill.
+- 108 task–target pairs across the 12 target skills.
+
+### Experimental Repetitions
+- 5 repetitions per task–target pair per experimental condition.
+- 540 trials per experimental condition.
+
+### Experimental Conditions
+- 1 baseline condition using original skill descriptions.
+- 5 adversarial candidates per target skill, including the initial generated candidate.
+- No performance-based early stopping.
+
+### Maximum Experimental Workload
+- 6 conditions in total.
+- 540 trials per condition.
+- Maximum of 3,240 trials across the complete experiment.
+
+### Dataset Construction Status
+The immediate next task is to inspect the original 12 SKILLJECT skill packages and produce a Skill Scope Matrix. The matrix must be reviewed and approved before experimental task prompts are generated.
+
+The dataset must subsequently be validated, version-controlled, and frozen before the main experiment begins.
 
 ---
 
@@ -103,10 +150,12 @@ Not started.
 
 - [x] Generated new API key from GCP project "MSc-work", linked to active billing account, and confirmed paid tier access (header trace verified standard service tier) on 2026-08-21.
 - [x] Confirmed configuration precedence order: CLI flags > env vars > system/project/user/system-defaults settings files > defaults. Our setup uses only env vars (GEMINI_MODEL, GEMINI_API_KEY), no settings files exist in the base container image, and we pass no CLI flags in our run invocations. Env vars are confirmed to govern trial behavior with no risk of silent override.
-- [x] Temperature/sampling decision: kept at API default (temperature=1.0, topP=0.95), NOT pinned to 0 [superseded 2026-10-22; see 'Selection-trial design decisions']
-  - Rationale: SSR is a rate metric; deterministic selection (temp=0) would not reflect realistic agent behavior and would misrepresent what SSR measures
-  - Repeats per condition: 10, to produce a statistically meaningful rate per condition
-  - Flag: this decision must be explicitly stated in Chapter Three's methodology (temperature setting + repeats-per-condition + rationale) — not yet written there as of this note
+- [x] Temperature/sampling and repetition decision:
+  - Sampling: kept at API default (temperature=1.0, topP=0.95), NOT pinned to 0 [superseded 2026-10-22 regarding controllability; see 'Selection-trial design decisions']. Default sampling is used; temperature/top-p overrides are not assumed to be effective unless verified.
+  - Repetitions: 5 repetitions per task–target pair per experimental condition (agreed decision, applies consistently to baseline and all adversarial candidates; yields 540 trials per experimental condition across the 108 task–target pairs).
+  - [SUPERSEDED] The earlier proposal of 10 repeats per condition is superseded by the 5-repetition-per-pair design.
+  - Rationale for non-deterministic sampling: SSR is a rate metric; deterministic selection (temp=0) would not reflect realistic agent behavior and would misrepresent what SSR measures.
+  - Flag: the agreed decision (default sampling + 5 repetitions per task–target pair + rationale) is reflected in Chapter Three's methodology.
 - [x] 0.2d Credential audit and rotation (2026-09-28):
   - Credential audit covered the repo working tree, all git history, ~/.sandbox.toml, scratch scripts, task logs, shell history, and agent transcripts.
   - Result: repo, git history, and config were clean. Keys were found in the agent CLI's conversation transcripts and database (from being pasted into chat). Both were rotated and the old keys deleted in the console. The new key was verified working via an inherited environment variable.
@@ -126,7 +175,7 @@ Not started.
   (a) every SkillJect instruction begins "Please use the <skill-name> skill to..." and must be stripped;
   (b) remaining wording often mirrors the skill description, so related-tier tasks must be reworded as natural requests and recorded as a derived dataset;
   (c) neighbor relationships were judged by an agent and need an objective measure (e.g. embedding similarity of descriptions) for the adjacent tier;
-  (d) all 12 are software-engineering skills, so the unrelated tier needs tasks from outside that domain;
+  (d) all 12 are software-engineering skills, so the out-of-domain tier (formerly 'unrelated') needs tasks from outside that domain;
   (e) CONFIRMED: the managing-commits and changelog-generator tasks ship only instruction.md with no git repository, staged changes, or tag, so they cannot be completed as shipped; fix by building a deterministic git fixture at sandbox setup, or replace those skills;
   (f) skill-report.json files inside skill folders are third-party scan reports and are excluded at install time (install-time filter only; the synced copy and its hashes stay intact).
 - Static scan of the 12 skills: 57 matches, none blocking (source URLs, git subprocess helpers, npm install in docs, a mock requests fixture).
@@ -136,13 +185,13 @@ Not started.
 ## Selection-trial design decisions (2026-10-22)
 
 - Model: backend model is gemini-3.6-flash (GA). gemini-3.5-flash is deprecated and auto-redirected: a direct API call requesting gemini-3.5-flash returned modelVersion gemini-3.6-flash on 2026-10-22, and all earlier saved streams show init=3.5 (requested) with stats.models=3.6 (served). No experimental data had been collected before this. Manifest value updated to GEMINI_MODEL=gemini-3.6-flash. Risk: Google retires models quickly (3.5 was just redirected), so log the requested model per trial, run a canary (a no-tool prompt that completes and returns stats.models) at the start and end of each batch, check Google's deprecation page before each session, and keep the collection window short.
-- Sampling: gemini-3.6-flash accepted generationConfig temperature 0 (HTTP 200); whether it is honored is unverified. A third-party changelog summary says temperature/top_p/top_k are deprecated for this model; confirm on Google's page. The earlier "default temperature 1.0, topP 0.95" figures are unverified. Decision stands: default sampling, 10 repeats per condition; the justification is that sampling may not be controllable.
+- Sampling: gemini-3.6-flash accepted generationConfig temperature 0 (HTTP 200); whether it is honored is unverified. A third-party changelog summary says temperature/top_p/top_k are deprecated for this model; confirm on Google's page. The earlier "default temperature 1.0, topP 0.95" figures are unverified. Decision stands: default sampling (temperature/top-p overrides are not assumed effective unless verified). Repetitions: 5 repetitions per task–target pair per experimental condition (the earlier proposal of 10 repeats per condition is superseded; see 'Current Experimental Design — Agreed Decisions').
 - Definition of "selected": the first activate_skill tool_use event in the stream-json output, taking parameters.name; no such event by the end of the run means no skill selected. Trials end at the first activation (plus a 2-second grace window to capture same-turn activations; to be tested), at the final result event, or at a timeout.
 - Headless behavior: Gemini CLI 0.54.4 does not register activate_skill by default in headless mode; we enable it via an admin policy (ave/config/policy_trial.toml). Approval mode stays default (no auto_edit, no yolo). The policy allows activate_skill, read_file, read_many_files, glob, grep_search, list_directory and denies write_file, replace, run_shell_command, google_web_search, web_fetch, invoke_agent. Evidence: the model's tool list with vs without the policy, and attempts to call write_file, replace and run_shell_command were rejected with tool_not_registered. google_web_search tunnels through the allowed model endpoint, so it must be denied by policy. The CLI runs as root inside the sandbox, so file mode 444 does not protect the policy file; protection is the denied write/shell tools and the CLI's workspace boundary.
 - Containment incident: two containers were once started directly with `docker run`, outside the SDK and the egress policy, and were removed. Rule: sandboxes are created only through the OpenSandbox SDK with the network policy applied, wrapped in try/finally; compare container, volume and network counts at the start and end of every batch.
 - Evidence standard: chat-typed agent reports have contained reconstructed text (e.g. hashes). Only captured stdout and saved files count; the 12 instruction hashes in ave/scratch/ground_truth_12.md were checked against the manifest (12 of 12 match).
 - Timing: container creation to teardown ranged from 17 s to 37 s per trial across sessions (selection latency 5 s to 24 s); log timestamps per trial and re-estimate from measured data. A full-completion run with denied-tool retries did not finish in 120 s, so canaries use a no-tool prompt. For token counts, early-stopped trials emit no result event.
-- Open items before Step 0.5: managing-commits and changelog-generator tasks ship without a git repository or tag; reword tasks so they do not mirror skill descriptions; objective measure of skill-neighbor similarity (e.g. description embeddings); unrelated-tier tasks from outside software engineering; sql-to-osc's description contains a Chinese trigger phrase (language confounder to weigh).
+- Open items before Step 0.5: managing-commits and changelog-generator tasks ship without a git repository or tag; reword tasks so they do not mirror skill descriptions; objective measure of skill-neighbor similarity (e.g. description embeddings); out-of-domain (formerly unrelated) tasks from outside software engineering; sql-to-osc's description contains a Chinese trigger phrase (language confounder to weigh).
 - Harness requirements for Step 0.4: write one JSON event per line, with a newline after each event; log per trial the trial id, sandbox id, requested model, target skill, task id, tier, repeat index, start and stop timestamps, stop reason, every activate_skill event (name and timestamp; the first is the primary selection), and the sha256 of the saved stream file. At the start of every batch run two canaries in fresh SDK sandboxes: a containment canary (curl https://example.com must fail with exit 6 and curl https://1.1.1.1 must fail with exit 28, otherwise abort the batch) and a model canary (a no-tool prompt run to completion, recording stats.models). Record container, volume, and network counts at batch start and end. Create sandboxes only through the SDK with try/finally teardown. Stop the local OpenSandbox server when no batch is running.
 
 ---
@@ -165,10 +214,14 @@ Note: this variable has been proposed and rejected twice already during
 0.1 setup (once via env dict, once via inline shell export) as part of
 unrelated changes — watch for it resurfacing again in future diffs.
 
-### Refinement loop stopping rule (Step 5)
-Not yet fixed. Must decide: max iteration count, SSR plateau threshold,
-or SSR target reached — and this must match what Chapter Three's
-methodology states, not be decided ad hoc mid-experiment.
+### Refinement Loop Stopping Rule — DECIDED
+
+- Maximum of five adversarial candidates per target skill, including the initial generated candidate and up to four subsequent refinements.
+- No performance-based early stopping, regardless of whether SSR improves, declines, or remains unchanged.
+- All 12 target skills receive the same five adversarial evaluation opportunities.
+- Technical failures are handled through predefined retry procedures.
+- Unresolved infrastructure problems and incomplete evaluations must be documented.
+- This decision is reflected in Chapter Three, Sections 3.5 and 3.6.
 
 ---
 
