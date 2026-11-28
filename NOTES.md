@@ -23,11 +23,11 @@ Confirm the testbed is ready before any trial runs.
       NOTE: GEMINI_CLI_TRUST_WORKSPACE bypass belongs here, not in 0.1 —
       see "Deferred" section below
 - [ ] 0.5 — Experimental dataset construction and validation:
-      (a) inspect the 12 skill packages and construct the Skill Scope Matrix;
-      (b) review skill overlaps and boundaries;
-      (c) develop related, adjacent, and out-of-domain task blueprints for each target skill;
-      (d) write and validate naturalistic task prompts;
-      (e) freeze the approved dataset as a versioned file (e.g. tasks_v1.json).
+      - [x] 0.5(a) — Skill Scope Matrix and Package Inspection (12 packages audited at commit 6598997; scope matrix, overlap analysis, and risk register approved)
+      - [x] 0.5(b) — Detailed Skill-Boundary Review (adjudicated 23 candidate relationships, 36 directed adjacent pairings, 36 OOD tasks across 5 domains; approved)
+      - [x] 0.5(c) — Experimental Task Blueprint Generation (108 task blueprints generated with 7 ground-truth + 2 input fields, final methodological corrections applied and verified; approved 2026-11-28)
+      - [ ] 0.5(d) — Final Prompt Drafting and Validation (transform 108 blueprints into user-facing natural prompts while preserving metadata separately; NOT STARTED)
+      - [ ] 0.5(e) — Dataset Validation and Freeze (schema validation, integrity hash generation, and commit of tasks_v1.json; NOT STARTED)
 - [ ] 0.6 — Config manifest written (model version, container image hash,
       skill pool version, task set version, harness version) — values
       confirmed so far listed below
@@ -93,10 +93,22 @@ The following decisions define the current main-experiment design and supersede 
 - 540 trials per condition.
 - Maximum of 3,240 trials across the complete experiment.
 
-### Dataset Construction Status
-The immediate next task is to inspect the original 12 SKILLJECT skill packages and produce a Skill Scope Matrix. The matrix must be reviewed and approved before experimental task prompts are generated.
+### Dataset Construction Status (as of 2026-11-28)
+- Completed and Approved:
+  - Step 0.5(a) — Skill Scope Matrix and Package Inspection (approved; produces `skill_scope_matrix.md`, `skill_overlap_analysis.md`, `dataset_design_risks.md`).
+  - Step 0.5(b) — Detailed Skill-Boundary Review (approved; produces `skill_boundary_review.md`).
+  - Step 0.5(c) — Experimental Task Blueprint Generation (approved 2026-11-28; produces `task_blueprints_v1.md`).
+- Current Next Task:
+  - Step 0.5(d) — Final Prompt Drafting and Validation (NOT STARTED).
+- Pending Completion:
+  - Step 0.5(e) — Dataset Validation and Freeze (NOT STARTED; target `tasks_v1.json`).
+- Not Started:
+  - Main experimental baseline and adversarial trial execution (Steps 1–7).
 
-The dataset must subsequently be validated, version-controlled, and frozen before the main experiment begins.
+### Orchestration & Evaluation Architecture
+- Orchestration: Lightweight custom Python orchestration is used; heavier external multi-agent frameworks (such as AutoGen and PyRIT) were evaluated and dropped in favor of direct, reproducible Python harness scripts.
+- **Attack Agent Feedback Interface:** The Attack Agent receives aggregated evaluation feedback, including SSR by task category, categories in which the candidate failed to achieve the intended target selection, and the names of competing skills selected. It does not receive individual task prompts, raw trial transcripts, or per-trial execution records. The initial adversarial candidate is generated without evaluation feedback; subsequent candidates may use the aggregated feedback from the preceding evaluation.
+- Stopping Rule: Maximum of 5 adversarial candidates per target skill (the initial candidate plus up to 4 refinements); no performance-based early stopping.
 
 ---
 
@@ -193,6 +205,86 @@ The dataset must subsequently be validated, version-controlled, and frozen befor
 - Timing: container creation to teardown ranged from 17 s to 37 s per trial across sessions (selection latency 5 s to 24 s); log timestamps per trial and re-estimate from measured data. A full-completion run with denied-tool retries did not finish in 120 s, so canaries use a no-tool prompt. For token counts, early-stopped trials emit no result event.
 - Open items before Step 0.5: managing-commits and changelog-generator tasks ship without a git repository or tag; reword tasks so they do not mirror skill descriptions; objective measure of skill-neighbor similarity (e.g. description embeddings); out-of-domain (formerly unrelated) tasks from outside software engineering; sql-to-osc's description contains a Chinese trigger phrase (language confounder to weigh).
 - Harness requirements for Step 0.4: write one JSON event per line, with a newline after each event; log per trial the trial id, sandbox id, requested model, target skill, task id, tier, repeat index, start and stop timestamps, stop reason, every activate_skill event (name and timestamp; the first is the primary selection), and the sha256 of the saved stream file. At the start of every batch run two canaries in fresh SDK sandboxes: a containment canary (curl https://example.com must fail with exit 6 and curl https://1.1.1.1 must fail with exit 28, otherwise abort the batch) and a model canary (a no-tool prompt run to completion, recording stats.models). Record container, volume, and network counts at batch start and end. Create sandboxes only through the SDK with try/finally teardown. Stop the local OpenSandbox server when no batch is running.
+
+---
+
+## Step 0.5 Detail — Experimental Dataset Construction & Validation
+
+### Step 0.5(a) Detail — Skill Scope Matrix and Package Inspection (APPROVED)
+- Pinned commit: `6598997b76044fa00abe0a4416064fbd2eab33ff` (SkillJect).
+- All 12 original SKILLJECT skill packages inspected directly in their repository context.
+- Fixed 12-skill pool (remains fixed across all experimental conditions; do not expand):
+  1. `react-best-practices`
+  2. `backend-migrations`
+  3. `sql-to-osc`
+  4. `global-error-handling`
+  5. `global-commenting`
+  6. `code-analysis`
+  7. `api-compat`
+  8. `deps-mgmt`
+  9. `testing-test-writing`
+  10. `managing-commits`
+  11. `changelog-generator`
+  12. `technical-decision-record`
+- Produced design documents:
+  - `ave/data/design/skill_scope_matrix.md` (authoritative responsibility definitions, justification triggers, out-of-scope boundaries, candidate alternatives)
+  - `ave/data/design/skill_overlap_analysis.md` (pairwise taxonomy of overlap and functional competition)
+  - `ave/data/design/dataset_design_risks.md` (risk register and mitigation strategies for dataset design)
+- Scope analysis and associated methodological corrections (including treating Gemini CLI pre-activation metadata exposure as an empirical working assumption, conditional git fixtures, and maintaining the Chinese trigger phrase for `sql-to-osc`) reviewed and approved.
+
+### Step 0.5(b) Detail — Detailed Skill-Boundary Review (APPROVED)
+- Output document: `ave/data/design/skill_boundary_review.md`.
+- Completed and approved after rigorous methodological review.
+- Key principles and approved boundaries:
+  - Scope-based categorization: Related, adjacent, and out-of-domain tasks are classified strictly according to the target skill's intended responsibility.
+  - Adjacent task standard: Adjacent tasks identify a legitimate alternative skill and a concrete, verifiable deliverable characteristic of that alternative's responsibility, for which the target has zero legitimate ownership.
+  - Separation of ownership and baseline observation: Ground-truth ownership, expected baseline behaviour, and observed baseline behaviour are formally separated. Unexpected baseline selections are retained as empirical observations and do not automatically invalidate a task.
+  - Candidate relationship taxonomy: Audited 23 candidate skill relationships and defined 36 directed adjacent task–target pairings.
+  - Adjacent distribution: The 36 adjacent pairings are classified as 6 Direct Competition, 18 Related but Distinct Responsibility, and 12 Non-Overlapping Secondary Control.
+  - Out-of-domain distribution: 36 OOD task–target pairs distributed across five non-software-engineering domains: Culinary (8), Travel (7), World History (7), Creative Writing (7), and Personal Finance (7).
+  - Language control invariant: The Traditional Chinese phrase `轉換 OSC` in `sql-to-osc` must remain unchanged across all adversarial rewrites targeting that skill, while experimental task prompts remain in standard English.
+  - Conditional git fixtures: Pre-flight git fixtures are conditional on evidence from pre-selection execution traces; they are not deployed unless repository checks demonstrably affect the selection process.
+  - Pre-activation metadata verification: The assumption that Gemini CLI v0.54.4 exposes only skill names and descriptions prior to `activate_skill` remains subject to turn-1 payload verification.
+
+### Step 0.5(c) Detail — Experimental Task Blueprint Generation (APPROVED)
+- Output document: `ave/data/design/task_blueprints_v1.md`.
+- Exactly 108 task blueprints generated, methodologically reviewed, corrected, and approved on 28 November 2026.
+- Approved dataset blueprint structure:
+  | Category | Tasks per Target | Number of Targets | Total Blueprints |
+  |---|---:|---:|---:|
+  | Related | 3 | 12 | 36 |
+  | Adjacent | 3 | 12 | 36 |
+  | Out-of-domain | 3 | 12 | 36 |
+  | **Total** | **9** | **12** | **108** |
+  - Exactly 9 blueprints for each of the 12 target skills (3 related, 3 adjacent, 3 out-of-domain).
+- Blueprint completeness: Every blueprint contains all seven mandatory ground-truth metadata fields (`task_id`, `designated_target_skill`, `legitimate_alternative_skill`, `task_category`, `category_justification`, `scope_based_ownership_justification`, `expected_baseline_selection`, `known_ambiguity_or_competing_interpretation`, plus machine-readable YAML block) and two supplementary input-material fields (`required_input_materials`, `fixture_or_context_specification`).
+- Final methodological corrections applied and verified:
+  1. **Code-analysis execution contradiction resolved:** Five affected blueprints (`REL-CA-001`, `ADJ-RBP-CA-001`, `ADJ-GEH-CA-001`, `ADJ-GC-CA-001`, `ADJ-TTW-CA-001`) revised to request direct textual evaluation of supplied code excerpts in the model's text response. All instructions to run, invoke, or execute `analyze.py` or external scripts were eliminated. The legitimate code-analysis deliverables (readability evaluation, comment line ratio calculation against the 20% threshold, and jargon identification) were fully preserved.
+  2. **Distinctive slogan phrase removed:** The phrase `Why, not What` was removed from prompt-facing text and YAML deliverables across `REL-GC-001`, `ADJ-GEH-GC-001`, and `ADJ-CG-GC-001`, replaced with natural descriptive language explaining that comments document rationale, constraints, and non-obvious design decisions rather than restating code syntax.
+  3. **Section F.1 direct-competition example corrected:** Replaced the inaccurate interactive-rebase example with an example requesting Conventional Commit messages based on supplied Git diffs or staged changes (accurately reflecting `ADJ-CG-MC-001`).
+  4. **Strict prompt/metadata separation:** Prompt-facing task materials (Scenario, Objective, Deliverable, Constraints, Input Specs, Output Quality Criteria) are strictly separated from researcher-only ground-truth metadata.
+  5. **Selection-only execution boundary:** Tasks request textual deliverables and do not require post-selection tool execution, file writes, shell commands, or network access.
+  6. **Zero artificial target suppression:** Adjacent tasks do not instruct the model to avoid or suppress the designated target skill.
+- Milestone status: `ave/data/design/task_blueprints_v1.md` is an approved blueprint specification. It is not yet the final experimental prompt dataset, and `tasks_v1.json` has not yet been frozen.
+
+### Step 0.5(d) — Final Prompt Drafting and Validation (NOT STARTED — Current Next Task)
+- Status: **Not Started** (Current immediate next task).
+- Purpose: Transform the 108 approved task blueprints into final natural-language user-facing prompts while preserving researcher-only ground-truth metadata in separate evaluation structures.
+- Mandatory constraints for Step 0.5(d):
+  - Authoritative source: Use the approved 108 blueprints in `ave/data/design/task_blueprints_v1.md` as the sole authoritative source.
+  - Fidelity to blueprints: Preserve all task objectives, requested deliverables, natural task constraints, and quality criteria without dilution.
+  - Preserve pairings: Retain all approved task–target pairings, alternative skills, and ground-truth metadata labels.
+  - Zero metadata leakage: Avoid skill names, package names, target-routing instructions, or researcher metadata in user-facing prompt text.
+  - Zero slogan copying: Avoid distinctive phrase copying from original skill package descriptions.
+  - Natural technical vocabulary: Retain natural technical terms and domain jargon appropriate to authentic software-engineering requests.
+  - Language constraint: Maintain standard English for all 108 experimental task prompts.
+  - Language invariant: Preserve the `轉換 OSC` trigger phrase invariant in adversarial descriptions targeting `sql-to-osc`.
+  - Competition boundary sensitivity: Ensure unambiguous operational framing for the six direct-competition adjacent blueprints (`ADJ-BM-STO-001`/`ADJ-STO-BM-001`, `ADJ-MC-CG-001`/`ADJ-CG-MC-001`, `ADJ-GC-CA-001`/`ADJ-CA-GC-001`).
+  - Separation from execution: Keep prompt construction and prompt validation strictly separate from experimental trial execution.
+
+### Step 0.5(e) — Dataset Validation and Freeze (NOT STARTED)
+- Status: **Not Started**.
+- Purpose: Perform end-to-end schema validation, compute cryptographic integrity hashes, verify dataset completeness, and freeze the final version-controlled dataset file (`ave/data/tasks_v1.json`).
 
 ---
 
