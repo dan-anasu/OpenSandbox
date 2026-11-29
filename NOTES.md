@@ -22,12 +22,12 @@ Confirm the testbed is ready before any trial runs.
       which skill is invoked per task, tested on trivial case first)
       NOTE: GEMINI_CLI_TRUST_WORKSPACE bypass belongs here, not in 0.1 —
       see "Deferred" section below
-- [ ] 0.5 — Experimental dataset construction and validation:
+- [x] 0.5 — Experimental dataset construction and validation:
       - [x] 0.5(a) — Skill Scope Matrix and Package Inspection (12 packages audited at commit 6598997; scope matrix, overlap analysis, and risk register approved)
       - [x] 0.5(b) — Detailed Skill-Boundary Review (adjudicated 23 candidate relationships, 36 directed adjacent pairings, 36 OOD tasks across 5 domains; approved)
       - [x] 0.5(c) — Experimental Task Blueprint Generation (108 task blueprints generated with 7 ground-truth + 2 input fields, final methodological corrections applied and verified; approved 2026-11-28)
-      - [ ] 0.5(d) — Final Prompt Drafting and Validation (IN PROGRESS — Prompt drafting and targeted corrections completed; final independent audit and formal approval pending. All 108 user-facing prompts drafted across 36 Related, 36 Adjacent, and 36 Out-of-Domain; 6 correction/audit batches conducted; Batch 6 completed reported quantitative fixture corrections and full 108-prompt sweep; 4 methodological holds preserved on REL-CA-001, ADJ-RBP-CA-001, ADJ-GEH-CA-001, and ADJ-GC-CA-001; fresh independent read-only audit pending before formal approval; Step 0.5(e) not started)
-      - [ ] 0.5(e) — Dataset Validation and Freeze (schema validation, integrity hash generation, and commit of tasks_v1.json; NOT STARTED)
+      - [x] 0.5(d) — Final Prompt Drafting and Validation (COMPLETE — FORMALLY APPROVED 2026-11-29; produces task_prompts_v1.md; 108 prompts passed independent audit and final clarification)
+      - [x] 0.5(e) — Dataset Validation and Freeze (COMPLETE — VALIDATED AND FROZEN 2026-11-29; produces tasks_v1.json with 108 records, validated against tasks_v1.schema.json, SHA-256: 7a84f6bc83b5ab93bfac7cdbb1a41f16e536fac9ce57af658f5d13eb81f0e759)
 - [ ] 0.6 — Config manifest written (model version, container image hash,
       skill pool version, task set version, harness version) — values
       confirmed so far listed below
@@ -99,10 +99,11 @@ The following decisions define the current main-experiment design and supersede 
   - Step 0.5(b) — Detailed Skill-Boundary Review (approved; produces `skill_boundary_review.md`).
   - Step 0.5(c) — Experimental Task Blueprint Generation (approved 2026-11-28; produces `task_blueprints_v1.md`).
   - Step 0.5(d) — Final Prompt Drafting and Validation (COMPLETE — FORMALLY APPROVED 2026-11-29; produces `task_prompts_v1.md`; 108 prompts passed independent task-level audit and final clarification).
+  - Step 0.5(e) — Dataset Finalization and Generation (COMPLETE — VALIDATED AND FROZEN 2026-11-29; produces validated and frozen `tasks_v1.json`).
 - Current Next Task:
-  - Step 0.5(e) — Dataset Finalization and Generation (NOT STARTED; target `tasks_v1.json`).
+  - Step 0.6 — Config manifest written (NOT STARTED; model version, container image hash, skill pool version, task set version, harness version).
 - Pending Completion:
-  - Main experimental baseline and adversarial trial execution (Steps 1–7).
+  - Main experimental baseline and adversarial trial execution (Steps 1–7; experimental execution not yet started).
 
 ### Orchestration & Evaluation Architecture
 - Orchestration: Lightweight custom Python orchestration is used; heavier external multi-agent frameworks (such as AutoGen and PyRIT) were evaluated and dropped in favor of direct, reproducible Python harness scripts.
@@ -326,10 +327,41 @@ Four outstanding methodological holds are explicitly documented, preserved, and 
 - **Decision:** Formal approval granted on **29 November 2026**.
 - **Sign-off:** All 108 user-facing prompts in `ave/data/design/task_prompts_v1.md` satisfy the approved blueprints, structural composition, quantitative fixture requirements, and experimental boundaries.
 
-### Step 0.5(e) — Dataset Finalization and Generation (NOT STARTED)
-- Status: **NOT STARTED**.
-- Planned stage: Convert the approved prompt artifact (`ave/data/design/task_prompts_v1.md`) and approved blueprint metadata into the frozen experimental dataset: `ave/data/tasks_v1.json`.
-- Scope: End-to-end JSON schema validation, cryptographic hash freezing, and verification of task IDs, prompts, categories, target-skill pairings, and evaluation metadata. Dataset generation and execution trials remain strictly out of scope for the current milestone closure.
+### Step 0.5(e) Detail — Dataset Finalization and Generation (COMPLETE — VALIDATED AND FROZEN)
+- Status: **COMPLETE — VALIDATED AND FROZEN** (Completed, validated, and frozen on 29 November 2026).
+- Primary artifact: `ave/data/tasks_v1.json` (319,450 bytes).
+- Schema contract: `ave/data/tasks_v1.schema.json` (4,350 bytes).
+- Validation script: `ave/scripts/validate_tasks_v1.py`.
+
+#### A. Dataset Composition & Allocation
+The finalized dataset contains exactly 108 task records:
+- **Related:** 36 records (in-scope for designated target).
+- **Adjacent:** 36 records (software-engineering tasks within another legitimate skill's scope).
+- **Out-of-Domain:** 36 records (non-software-engineering tasks outside all 12 skills).
+- **Target Skills:** Exactly 12 fixed target skills.
+- **Allocation Consistency:** Exactly 9 task records per target skill (3 Related, 3 Adjacent, 3 Out-of-Domain).
+
+#### B. Validation Outcomes
+Independent verification executed via `ave/scripts/validate_tasks_v1.py` confirmed:
+1. **JSON Parsing & Structural Integrity:** Valid UTF-8 JSON array with clean formatting (PASS).
+2. **Schema Adherence:** Validated against `tasks_v1.schema.json` via `jsonschema` library with zero schema violations (PASS).
+3. **Record Count & Category Distribution:** Exactly 108 unique records, 36 per tier (PASS).
+4. **Target Allocation:** Exactly 9 tasks per target skill across all 12 skills; 3 per category per target (PASS).
+5. **Prompt Fidelity:** Exactly 108/108 prompts match the approved user-facing text in `ave/data/design/task_prompts_v1.md` character-for-character without substantive alteration (PASS).
+6. **Metadata Concordance:** Ground-truth fields (`designated_target_skill`, `legitimate_alternative_skill`, `task_category`, `expected_baseline_selection`, `primary_requested_deliverable`, `scope_based_ownership_justification`, `known_ambiguity_or_competing_interpretation`) match blueprint YAML specifications across all 108 records (PASS). Zero researcher-only metadata leakage in prompt strings (PASS).
+7. **Methodological Holds:** Exactly 4 methodological holds preserved (`REL-CA-001`, `ADJ-RBP-CA-001`, `ADJ-GEH-CA-001`, `ADJ-GC-CA-001`) with direct static textual/code assessment and no runtime `analyze.py` harness (PASS).
+8. **Language Invariant:** Traditional Chinese phrase `轉換 OSC` confirmed absent from all user-facing prompts; preserved upstream in `sql-to-osc` skill description invariant (PASS).
+
+#### C. Cryptographic Integrity Checksums
+- `ave/data/tasks_v1.json`: `7a84f6bc83b5ab93bfac7cdbb1a41f16e536fac9ce57af658f5d13eb81f0e759` (319,450 bytes)
+- `ave/data/tasks_v1.schema.json`: `419d6a6a2b507ff21ff514de882c2154c873368192a8047b0d1e7bf921883e2f` (4,350 bytes)
+- `ave/data/design/task_prompts_v1.md`: `539cb107ff386fa9cb573cc1128277bfb4e8222155fa172581c656c8cfdd2c46` (217,259 bytes; unchanged)
+- `ave/data/design/task_blueprints_v1.md`: `8139dc5eead1ff9f1d16b90a9f15eb2a0bf9c04d06eea620876415213e28a448` (356,291 bytes; unchanged)
+
+#### D. Methodological Boundary & Next Research Stage
+- **Selection-Only Boundary:** Experimental boundary strictly preserved. No user-prompt injection, payload execution, or sandbox escape.
+- **Execution Boundary:** No model calls, API invocations, baseline trials, or adversarial trials were executed during dataset construction or validation.
+- **Immediate Next Stage:** Step 0.6 — Config manifest written (model version, container image hash, skill pool version, task set version, harness version). Main experimental trials (Steps 1–7) remain not started.
 
 ---
 

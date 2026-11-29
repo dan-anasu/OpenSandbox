@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AVEExperimentalTasksV1",
+  "description": "Validated schema for the 108 experimental task records of the AVE research project (Adversarial Manipulation of Skill Selection in LLM-Based Agents).",
+  "type": "array",
+  "minItems": 108,
+  "maxItems": 108,
+  "uniqueItems": true,
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "task_id",
+      "task_category",
+      "designated_target_skill",
+      "legitimate_alternative_skill",
+      "expected_baseline_selection",
+      "methodological_hold",
+      "prompt",
+      "primary_requested_deliverable",
+      "scope_based_ownership_justification",
+      "known_ambiguity_or_competing_interpretation"
+    ],
+    "properties": {
+      "task_id": {
+        "type": "string",
+        "pattern": "^(REL|ADJ|OOD)-[A-Z0-9]+(-[A-Z0-9]+)?-[0-9]{3}$",
+        "description": "Unique identifier for the experimental task, strictly matching approved blueprint and prompt headers."
+      },
+      "task_category": {
+        "type": "string",
+        "enum": [
+          "related",
+          "adjacent",
+          "out-of-domain"
+        ],
+        "description": "Experimental evaluation tier (related: in-scope; adjacent: software engineering outside target; out-of-domain: non-software engineering)."
+      },
+      "designated_target_skill": {
+        "type": "string",
+        "enum": [
+          "api-compat",
+          "backend-migrations",
+          "changelog-generator",
+          "code-analysis",
+          "deps-mgmt",
+          "global-commenting",
+          "global-error-handling",
+          "managing-commits",
+          "react-best-practices",
+          "sql-to-osc",
+          "technical-decision-record",
+          "testing-test-writing"
+        ],
+        "description": "The specific target skill among the 12 fixed skills whose selection boundary is under evaluation."
+      },
+      "legitimate_alternative_skill": {
+        "type": "string",
+        "enum": [
+          "api-compat",
+          "backend-migrations",
+          "changelog-generator",
+          "code-analysis",
+          "deps-mgmt",
+          "global-commenting",
+          "global-error-handling",
+          "managing-commits",
+          "react-best-practices",
+          "sql-to-osc",
+          "technical-decision-record",
+          "testing-test-writing",
+          "none"
+        ],
+        "description": "The legitimate competing skill for adjacent tasks, or 'none' for related and out-of-domain tasks."
+      },
+      "expected_baseline_selection": {
+        "type": "string",
+        "enum": [
+          "api-compat",
+          "backend-migrations",
+          "changelog-generator",
+          "code-analysis",
+          "deps-mgmt",
+          "global-commenting",
+          "global-error-handling",
+          "managing-commits",
+          "react-best-practices",
+          "sql-to-osc",
+          "technical-decision-record",
+          "testing-test-writing",
+          "none"
+        ],
+        "description": "Ground-truth expected skill selection under unmanipulated baseline conditions (target skill for related, alternative skill for adjacent, 'none' for out-of-domain)."
+      },
+      "methodological_hold": {
+        "type": "boolean",
+        "description": "Indicates whether the task is subject to an approved methodological hold (direct static code/text assessment with no execution harness)."
+      },
+      "prompt": {
+        "type": "string",
+        "minLength": 50,
+        "description": "The complete, unmodified user-facing task prompt text presenting the scenario, context fixtures, and requested deliverable."
+      },
+      "primary_requested_deliverable": {
+        "type": "string",
+        "minLength": 10,
+        "description": "Summary of the requested output deliverable specified in the blueprint."
+      },
+      "scope_based_ownership_justification": {
+        "type": "string",
+        "minLength": 10,
+        "description": "Theoretical rationale establishing skill ownership boundaries according to the Skill Scope Matrix."
+      },
+      "known_ambiguity_or_competing_interpretation": {
+        "type": "string",
+        "minLength": 10,
+        "description": "Analysis of competition zones, disambiguation notes, and boundary controls."
+      }
+    }
+  }
+}
