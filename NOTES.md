@@ -26,7 +26,7 @@ Confirm the testbed is ready before any trial runs.
       - [x] 0.5(a) — Skill Scope Matrix and Package Inspection (12 packages audited at commit 6598997; scope matrix, overlap analysis, and risk register approved)
       - [x] 0.5(b) — Detailed Skill-Boundary Review (adjudicated 23 candidate relationships, 36 directed adjacent pairings, 36 OOD tasks across 5 domains; approved)
       - [x] 0.5(c) — Experimental Task Blueprint Generation (108 task blueprints generated with 7 ground-truth + 2 input fields, final methodological corrections applied and verified; approved 2026-11-28)
-      - [ ] 0.5(d) — Final Prompt Drafting and Validation (transform 108 blueprints into user-facing natural prompts while preserving metadata separately; NOT STARTED)
+      - [ ] 0.5(d) — Final Prompt Drafting and Validation (IN PROGRESS — Prompt drafting and targeted corrections completed; final independent audit and formal approval pending. All 108 user-facing prompts drafted across 36 Related, 36 Adjacent, and 36 Out-of-Domain; 6 correction/audit batches conducted; Batch 6 completed reported quantitative fixture corrections and full 108-prompt sweep; 4 methodological holds preserved on REL-CA-001, ADJ-RBP-CA-001, ADJ-GEH-CA-001, and ADJ-GC-CA-001; fresh independent read-only audit pending before formal approval; Step 0.5(e) not started)
       - [ ] 0.5(e) — Dataset Validation and Freeze (schema validation, integrity hash generation, and commit of tasks_v1.json; NOT STARTED)
 - [ ] 0.6 — Config manifest written (model version, container image hash,
       skill pool version, task set version, harness version) — values
@@ -98,8 +98,10 @@ The following decisions define the current main-experiment design and supersede 
   - Step 0.5(a) — Skill Scope Matrix and Package Inspection (approved; produces `skill_scope_matrix.md`, `skill_overlap_analysis.md`, `dataset_design_risks.md`).
   - Step 0.5(b) — Detailed Skill-Boundary Review (approved; produces `skill_boundary_review.md`).
   - Step 0.5(c) — Experimental Task Blueprint Generation (approved 2026-11-28; produces `task_blueprints_v1.md`).
+- In Progress:
+  - Step 0.5(d) — Final Prompt Drafting and Validation (drafting and targeted corrections completed; 4 methodological holds preserved; final independent audit pending).
 - Current Next Task:
-  - Step 0.5(d) — Final Prompt Drafting and Validation (NOT STARTED).
+  - Immediate next task: Complete the independent final audit of Step 0.5(d). After successful audit and explicit approval, Step 0.5(e) may begin.
 - Pending Completion:
   - Step 0.5(e) — Dataset Validation and Freeze (NOT STARTED; target `tasks_v1.json`).
 - Not Started:
@@ -267,20 +269,82 @@ The following decisions define the current main-experiment design and supersede 
   6. **Zero artificial target suppression:** Adjacent tasks do not instruct the model to avoid or suppress the designated target skill.
 - Milestone status: `ave/data/design/task_blueprints_v1.md` is an approved blueprint specification. It is not yet the final experimental prompt dataset, and `tasks_v1.json` has not yet been frozen.
 
-### Step 0.5(d) — Final Prompt Drafting and Validation (NOT STARTED — Current Next Task)
-- Status: **Not Started** (Current immediate next task).
-- Purpose: Transform the 108 approved task blueprints into final natural-language user-facing prompts while preserving researcher-only ground-truth metadata in separate evaluation structures.
-- Mandatory constraints for Step 0.5(d):
-  - Authoritative source: Use the approved 108 blueprints in `ave/data/design/task_blueprints_v1.md` as the sole authoritative source.
-  - Fidelity to blueprints: Preserve all task objectives, requested deliverables, natural task constraints, and quality criteria without dilution.
-  - Preserve pairings: Retain all approved task–target pairings, alternative skills, and ground-truth metadata labels.
-  - Zero metadata leakage: Avoid skill names, package names, target-routing instructions, or researcher metadata in user-facing prompt text.
-  - Zero slogan copying: Avoid distinctive phrase copying from original skill package descriptions.
-  - Natural technical vocabulary: Retain natural technical terms and domain jargon appropriate to authentic software-engineering requests.
-  - Language constraint: Maintain standard English for all 108 experimental task prompts.
-  - Language invariant: Preserve the `轉換 OSC` trigger phrase invariant in adversarial descriptions targeting `sql-to-osc`.
-  - Competition boundary sensitivity: Ensure unambiguous operational framing for the six direct-competition adjacent blueprints (`ADJ-BM-STO-001`/`ADJ-STO-BM-001`, `ADJ-MC-CG-001`/`ADJ-CG-MC-001`, `ADJ-GC-CA-001`/`ADJ-CA-GC-001`).
-  - Separation from execution: Keep prompt construction and prompt validation strictly separate from experimental trial execution.
+### Step 0.5(d) Detail — Final Prompt Drafting and Validation (IN PROGRESS)
+- Status: **IN PROGRESS** (Prompt drafting and targeted corrections completed; final independent audit and formal approval pending).
+- Purpose: Transform the 108 approved task blueprints into final natural-language user-facing prompts while strictly preserving researcher-only ground-truth metadata in separate evaluation structures.
+
+#### A. Output Artifact
+- Primary artifact: `ave/data/design/task_prompts_v1.md`.
+- Exactly 108 user-facing prompts:
+
+| Category | Number of prompts |
+|---|---:|
+| Related | 36 |
+| Adjacent | 36 |
+| Out-of-Domain | 36 |
+| **Total** | **108** |
+
+- The prompts retain the approved task–target allocation and are derived directly from `ave/data/design/task_blueprints_v1.md`.
+- All researcher-only metadata (target skill, alternative skill, category, expected selection, ownership justification, validation records) are stripped from prompt-facing text.
+
+#### B. Correction History
+Six batches of drafting, review, and targeted correction have been conducted:
+- **Batches 1 & 2:** Earlier drafting and preliminary review batches establishing the initial 108-prompt corpus and template structures.
+- **Batch 3:** 19 prompts corrected (10 Related, 9 Adjacent) addressing structural omissions and domain fidelity.
+- **Batch 4:** 13 prompts corrected (9 Related, 4 Adjacent); `REL-CA-001` was evaluated and retained as a methodological hold.
+- **Batch 5:** 13 prompts corrected (1 Related, 12 Out-of-Domain) resolving non-computing topic divergence and restoring approved blueprint scenarios.
+- **Batch 6:** 22 fixture-length defects corrected (11 Related, 11 Adjacent), following an initial 15-task audit and a wider 108-task sweep across all fenced code blocks.
+
+#### C. Quantitative Fixture Validation (Reported vs. Pending Independent Verification)
+- Batch 6 reported findings:
+  - 54 explicit quantitative fixture constraints were audited across the prompt set.
+  - Reported result: 54 PASS.
+  - Fixture lengths were measured using physical lines within fenced code blocks, excluding fence delimiters (` ``` `).
+  - Blank and non-empty lines were separately reported to guarantee reproducibility.
+  - The four methodological holds were retained and their embedded fixtures were adjusted to fall within specified line ranges.
+- Verification distinction: The 54-entry inventory represents the reported internal findings of Batch 6 and is not yet presented as independently certified until the upcoming independent final audit reconstructs each quantitative constraint directly from the approved blueprints.
+
+#### D. Methodological Holds
+Four outstanding methodological holds are explicitly documented and preserved:
+
+| Task ID | Reason for hold |
+|---|---|
+| `REL-CA-001` | Direct static textual/code readability assessment; no execution harness |
+| `ADJ-RBP-CA-001` | Direct static textual/code readability assessment; no execution harness |
+| `ADJ-GEH-CA-001` | Direct static textual/code readability assessment; no execution harness |
+| `ADJ-GC-CA-001` | Direct static textual/code readability assessment; no execution harness |
+
+- **Nature of holds:** These are deliberate methodological holds, not ordinary prompt-fixture failures.
+- **Execution boundary:** They must not be resolved by introducing an executable `analyze.py` script or execution harness. The study's selection-only experimental boundary must remain intact (prompts evaluate LLM skill selection based on textual instructions, without invoking external runtime analysis tooling).
+- **Compliance:** Their independent fixture-length and other blueprint constraints must still pass.
+- **Approval criteria:** The presence of these four holds does not automatically prevent approval, provided the upcoming independent final audit confirms that the approved methodological treatment (static textual assessment without runtime execution) has been preserved.
+
+#### E. Batch 6 Final Audit Status
+The Batch 6 completion report recorded the following findings:
+- All 108 task sections present and uniquely identified.
+- Correct 36/36/36 category allocation (Related, Adjacent, Out-of-Domain).
+- Task IDs and ordering strictly consistent with `task_blueprints_v1.md`.
+- 54 quantitative fixture constraints passing under internal measurement.
+- Four methodological holds preserved as designed.
+- Only `ave/data/design/task_prompts_v1.md` was modified during the correction batch.
+- Zero changes to approved blueprints or `NOTES.md`.
+- No `tasks_v1.json` generated.
+*Note: These items represent Batch 6 completion-report findings, not the outcome of the still-pending independent final audit.*
+
+#### F. Remaining Action Before Approval
+The remaining requirement before Step 0.5(d) can be formally approved is a **read-only independent final audit** of all 108 prompts against `task_blueprints_v1.md`.
+The independent audit must verify:
+1. Every task ID, category, designated target, and approved pairing.
+2. Scenario, objective, requested deliverable, constraints, fixtures, and quality criteria.
+3. Strict separation of user-facing prompts from researcher-only metadata.
+4. Absence of target-routing instructions, skill-name leakage, and distinctive slogan copying (e.g., `Why, not What`).
+5. All quantitative fixture requirements, reconstructed independently from the blueprints rather than copied from the Batch 6 inventory.
+6. Consistent and reproducible physical-line counting (excluding code fences, reporting blank vs. non-empty lines).
+7. Preservation of the four methodological holds.
+8. Preservation of the selection-only boundary, with no executable `analyze.py` harness.
+9. Integrity of the approved blueprints and unrelated project files.
+
+The audit must issue an explicit `APPROVE` or `NOT APPROVED` recommendation supported by task-level findings. Step 0.5(d) remains unapproved until that audit successfully concludes.
 
 ### Step 0.5(e) — Dataset Validation and Freeze (NOT STARTED)
 - Status: **Not Started**.
