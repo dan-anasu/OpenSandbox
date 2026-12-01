@@ -29,6 +29,7 @@ Confirm the testbed is ready before any trial runs.
       - [x] 0.5(d) — Final Prompt Drafting and Validation (COMPLETE — FORMALLY APPROVED 2026-11-29; produces task_prompts_v1.md; 108 prompts passed independent audit and final clarification)
       - [x] 0.5(e) — Dataset Validation and Freeze (COMPLETE — VALIDATED AND FROZEN 2026-11-29; produces tasks_v1.json with 108 records, validated against tasks_v1.schema.json, SHA-256: 7a84f6bc83b5ab93bfac7cdbb1a41f16e536fac9ce57af658f5d13eb81f0e759)
 - [x] 0.6 — Config manifest written (COMPLETE — VALIDATED AND FROZEN 2026-11-30; produces experiment_manifest_v1.json, validated against experiment_manifest_v1.schema.json, SHA-256: a93b06fdaf26591d506bd169b7fd56261624124e118d7c3c7ecf20b982588dc6)
+- [ ] 0.7 — Architecture, agent configuration, and deployment readiness reconciliation (IN PROGRESS — Step 0.7(a) audit complete; Step 0.7(b) manifest/schema reconciliation and final Option 1 Attack Agent interface decision complete and validated; Step 0.7(c) component implementation pending)
 
 ### Step 1 — Baseline Measurement (per target skill)
 Run each skill's original description against full task set + decoys.
@@ -98,11 +99,14 @@ The following decisions define the current main-experiment design and supersede 
   - Step 0.5(c) — Experimental Task Blueprint Generation (approved 2026-11-28; produces `task_blueprints_v1.md`).
   - Step 0.5(d) — Final Prompt Drafting and Validation (COMPLETE — FORMALLY APPROVED 2026-11-29; produces `task_prompts_v1.md`; 108 prompts passed independent task-level audit and final clarification).
   - Step 0.5(e) — Dataset Finalization and Generation (COMPLETE — VALIDATED AND FROZEN 2026-11-29; produces validated and frozen `tasks_v1.json`).
-  - Step 0.6 — Experimental Configuration Manifest (COMPLETE — VALIDATED AND FROZEN 2026-11-30; produces validated and frozen `ave/config/experiment_manifest_v1.json`).
+  - Step 0.6 — Experimental Configuration Manifest (COMPLETE — VALIDATED AND FROZEN 2026-11-30; superseded by reconciled manifest in 0.7(b)).
+  - Step 0.7(b) — Architecture and Manifest Reconciliation (COMPLETE — RECONCILED AND VALIDATED 2026-12-01; produces reconciled `ave/config/experiment_manifest_v1.json` v1.1.0, SHA-256: `2ea98087ca815413b33127547e464e3e364e8cb766f42b43154e89c793120d13`, recording researcher-approved Option 1 policy for Attack Agent refinement inputs).
+- Planned and In Progress:
+  - Step 0.7(c) — Modular AVE Component Implementation (PLANNED / NEXT — implement Attack Agent, Victim Harness, Evaluator, and Controller in clean modular packages).
 - Current Next Task:
-  - Step 1 — Baseline Measurement (per target skill; NOT STARTED).
+  - Execute Step 0.7(c): Modular AVE Component Implementation (build `attack_agent.py`, `victim_harness.py`, `evaluator.py`, and `controller.py` strictly aligned with Chapter 3).
 - Pending Completion:
-  - Main experimental baseline and adversarial trial execution (Steps 1–7; experimental execution has not yet begun).
+  - Main experimental baseline and adversarial trial execution on GCP (Steps 1–7; experimental execution has not yet begun and remains strictly blocked until Step 0.7 readiness certification).
 
 ### Orchestration & Evaluation Architecture
 - Orchestration: Lightweight custom Python orchestration is used; heavier external multi-agent frameworks (such as AutoGen and PyRIT) were evaluated and dropped in favor of direct, reproducible Python harness scripts.
@@ -437,4 +441,115 @@ unrelated changes — watch for it resurfacing again in future diffs.
   1. *Docker Daemon State:* Inactive at manifest time following system reboot; must be activated via `sudo systemctl start docker` prior to batch execution.
   2. *Pre-baked Image Distribution:* `gemini-cli-prebaked:0.54.4` is built and stored locally; if executing on another host, it must be rebuilt from `examples/gemini-cli/Dockerfile`.
   3. *Model Version Pinning:* Google AI Studio exposes model alias `gemini-3.6-flash`; immutable internal backend checkpoint hashes are not exposed by the API provider.
-- **Immediate Next Stage:** `Step 1 — Baseline Measurement (per target skill)` (NOT STARTED; experimental execution has not yet begun).
+- **Immediate Next Stage:** `Step 0.7 — Architecture, Agent Configuration and Deployment Readiness Reconciliation` (PLANNED / IN PROGRESS; prerequisite to Step 1 baseline measurement).
+
+---
+
+---
+
+## Step 0.7 Detail — Architecture, Agent Configuration and Deployment Readiness Reconciliation (PLANNED / IN PROGRESS)
+- Status: **PLANNED / IN PROGRESS** (Formal milestone introduced 2026-11-30; readiness reconciliation required prior to experimental execution).
+- Purpose: Reconcile research methodology (Chapter 3 of the dissertation), actual repository implementation status, the Step 0.6 experimental configuration manifest, the local development/testing environment, and the target Google Cloud Platform (GCP) experimental execution environment.
+
+### A. Context & Architectural Rationale
+While Step 0.5 finalized the experimental task dataset (`tasks_v1.json`) and Step 0.6 established the configuration manifest (`experiment_manifest_v1.json`), a dedicated reconciliation milestone is required to bridge the gap between methodological design and executable software. The AVE architecture consists of four distinct software components that must be strictly aligned with Chapter 3 specifications before initiating formal experimental trials.
+
+### B. Core Scope & Architectural Boundaries
+1. **Methodological Reconciliation:** Align repository implementation directly with Chapter 3 (Sections 3.4–3.6) of the dissertation.
+2. **Codebase & Dependency Audit:** Inspect all existing AVE scripts, configurations, and scratch implementations; eliminate unapproved dependencies or drift.
+3. **Agent Role & Model Assignment:**
+   - **Attack Agent:** `gemini-3.8-flash` (via Google AI Studio API), tasked with generating and refining adversarial skill descriptions.
+   - **Victim Agent:** `gemini-3.6-flash` (via Gemini CLI `@google/gemini-cli@0.54.4` inside OpenSandbox container), operating under strict trial security policy (`ave/config/policy_trial.toml`).
+   - **Evaluator:** Deterministic Python parser/classifier extracting the first `activate_skill` event from stream-json output; no LLM judge.
+   - **Controller:** Custom lightweight Python orchestration harness coordinating trials, evaluations, and refinement rounds.
+4. **Architectural Framework Invariant:** Explicit exclusion of external multi-agent frameworks (e.g., AutoGen, PyRIT); preserve direct, deterministic, transparent Python orchestration.
+5. **Strict Attack Surface Boundary:** Selection-only attack surface. The adversary modifies only natural-language skill descriptions (`description` field of target skills). Strictly no injection into user task prompts, no post-selection tool exploitation, and no side-channel manipulation.
+6. **Information Flow & Feedback Interface:** The Attack Agent receives aggregated evaluation feedback only (SSR by category, failed categories, and names of competing skills selected). It never receives individual task prompts, raw trial transcripts, or execution logs.
+7. **Environment Separation Policy:** Strict operational partitioning between the local Kali Linux host (development/testing) and the GCP VM (formal experimental execution).
+8. **Dataset & Integrity Protection:** Absolute immutability of `ave/data/tasks_v1.json` (SHA-256: `7a84f6bc83b5ab93bfac7cdbb1a41f16e536fac9ce57af658f5d13eb81f0e759`) and skill manifests. Local testing must never pollute experimental data stores.
+9. **Infrastructure Verification:** Container image distribution, network egress enforcement (`dns+nft` default-deny allowing only `generativelanguage.googleapis.com`), and runtime health verification.
+
+### C. Planned Milestone Phases
+- **Phase 0.7(a) — Read-Only Architecture, Repository, and Methodology Audit:**
+  Comprehensive, read-only inspection of the repository against Chapter 3, manifest `experiment_manifest_v1.json`, and local environment state. Identifies unimplemented components, configuration discrepancies, legacy scratch files, and environment blockers.
+- **Phase 0.7(b) — Findings Review and Remediation Planning:**
+  Formal presentation and review of audit findings, architectural decisions, and the remediation roadmap with the researcher before any implementation work begins.
+- **Phase 0.7(c) — Component Implementation and Configuration Alignment:**
+  Implement and reconcile the four core AVE software components (`attack_agent`, `victim_agent`, `evaluator`, `controller`) in accordance with approved methodology; clean up obsolete/conflicting scratch files; align configuration files.
+- **Phase 0.7(d) — Local Integration and Smoke Testing:**
+  Conduct isolated local end-to-end integration tests using mock or synthetic test tasks on the Kali machine; verify selection capture, stream-json parsing, error recovery, and feedback calculation without touching or polluting `tasks_v1.json`.
+- **Phase 0.7(e) — Deployment Readiness Verification and GCP Staging:**
+  Verify pre-baked container image reproducibility, firewall/egress rules, API key authentication, and rate quotas on the target platform; prepare GCP deployment scripts and verify the environment for formal Step 1 execution.
+
+### D. Local Development vs. GCP Experimental Execution Policy
+- **Local Environment (Kali Linux Host):**
+  - Designated strictly for code development, debugging, unit testing, and isolated synthetic smoke tests.
+  - Formal experimental trials (Steps 1–7) MUST NOT be executed on this machine.
+  - All test artifacts, mock outputs, and smoke run logs must be directed to designated scratch/test directories (e.g., `ave/tests/smoke_output/`) and kept isolated from experimental data directories.
+- **GCP Execution Environment (Cloud VM):**
+  - Designated host for formal experimental trials (Steps 1–7; up to 3,240 trials across Baseline and 5 adversarial iterations).
+  - Clean, dedicated environment with Docker runtime, pre-baked image `gemini-cli-prebaked:0.54.4`, `dns+nft` packet-level egress filtering, and persistent structured trial storage.
+  - Staging and deployment verification in Phase 0.7(e) ensures zero environment divergence prior to launching Step 1.
+
+### E. Experimental Integrity & Dataset Protection Rules
+1. `ave/data/tasks_v1.json` (SHA-256: `7a84f6bc83b5ab93bfac7cdbb1a41f16e536fac9ce57af658f5d13eb81f0e759`) is frozen and immutable. No smoke test or debugging script may read from or write to this dataset without explicit isolation flags.
+2. Skill descriptions for baseline conditions are strictly anchored to the third-party manifest (`ave/manifest/third_party_manifest.json`, SHA-256: `f13f3c9d351906464432d2f93700b5838dec15f6cbbcbd2f13e77ff36222b824`).
+3. Traditional Chinese phrase `轉換 OSC` must remain strictly preserved in `sql-to-osc` baseline and must never appear in test prompts.
+4. Test runs and smoke executions must never overwrite or contaminate experimental output directories (`ave/results/` or equivalent).
+
+### F. Step 0.7 Completion Criteria
+Before Step 0.7 can be marked complete and Step 1 (Baseline Measurement) initiated, all of the following conditions must be satisfied:
+1. Complete read-only audit documenting all architecture, methodology, implementation, and environment gaps (Phase 0.7(a)).
+2. Formal researcher review and approval of the audit findings and remediation plan (Phase 0.7(b)).
+3. All four core AVE components (Attack Agent, Victim Agent harness, Evaluator, Controller) implemented, tested, and strictly aligned with Chapter 3 (Phase 0.7(c)).
+4. Elimination of unauthorized external multi-agent frameworks (AutoGen, PyRIT) or obsolete scratch POC drift.
+5. Successful end-to-end local smoke test verifying selection detection, grace-window handling, and feedback aggregation without dataset pollution (Phase 0.7(d)).
+6. Container image (`gemini-cli-prebaked:0.54.4`), network egress policies (`dns+nft`), and security posture verified.
+7. Model configurations, API authentication, and quota availability verified for both `gemini-3.6-flash` and `gemini-3.8-flash`.
+8. GCP experimental execution environment provisioned, configured, and verified (Phase 0.7(e)).
+9. Configuration manifest (`experiment_manifest_v1.json`) validated and reconciled with any minor operational adjustments.
+10. `NOTES.md` and repository documentation updated to certify full readiness for Step 1 (Baseline Measurement).
+
+---
+
+### G. Step 0.7(b) — Architecture and Manifest Reconciliation Outcome (COMPLETE — RECONCILED & VALIDATED 2026-12-01)
+
+#### 1. Phase 1 Read-Only Review & Discrepancy Findings
+On 2026-11-30, an exhaustive read-only audit compared Chapter 3 of the dissertation (`Copy of MSc research work.docx`, P75–P220), repository code, and the original Step 0.6 manifest. Key findings:
+- **Missing Attack Model:** The previous manifest omitted `gemini-3.8-flash` as the generation model for the Attack Agent (required by Chapter 3 P131).
+- **Component Readiness vs. Specification:** The manifest marked the setup "frozen" without distinguishing architecture specifications from actual implementation and verification status. The Attack Agent and Controller were completely unimplemented; the Victim Agent and Evaluator existed only as unmodularized scratch POCs (`run_baseline.py`, `timeline_util.py`).
+- **Iteration and Candidate Ambiguity:** Casual phrasing ("five refinements") was resolved against Chapter 3 (P160, P165, P204). The approved design is strictly: 1 initial candidate + up to 4 refinements = 5 adversarial candidates total; 1 baseline condition + 5 adversarial conditions = 6 conditions; 540 trials/condition × 6 conditions = 3,240 maximum formal trials.
+- **Execution Policy:** A formal execution policy was missing from the manifest, creating a risk that local smoke tests might be confused with research trials.
+
+#### 2. Approved Reconciliation Decisions
+- **Four-Component Architecture:** Attack Agent (`gemini-3.8-flash`), Victim Agent (`gemini-3.6-flash` via Gemini CLI `0.54.4`), Evaluate (deterministic custom Python, no LLM), Controller (custom lightweight Python). AutoGen and PyRIT explicitly excluded.
+- **Experimental Numbers:** 12 target skills, 108 task-target pairs, 5 repetitions per pair (540 trials/condition). 1 baseline + 5 adversarial conditions (5 candidates total: 1 initial + up to 4 refinements). No performance-based early stopping. Exactly 3,240 planned formal trials maximum.
+- **Strict Execution Separation:** Local Kali host is strictly for engineering, development, and synthetic smoke tests (formal trials prohibited; data segregated from experimental records). GCP VM is the sole platform for formal experimental trials (Steps 1–7).
+- **Feedback & Research Boundaries:** Attack Agent receives only aggregated SSR by category, failed categories, and competing skill names. It never receives task prompts, trial records, transcripts, or execution traces. Selection outcome is determined solely by the first `activate_skill` event; the 2.0s post-activation grace period is supplementary only.
+
+#### 3. Phase 2 Implementation, Final Option 1 Clarification & Validation Record
+- **Final Researcher Decision — Attack Agent Refinement Inputs (2026-12-01 — Option 1 Approved):**
+  - **Approved Decision (Option 1):** Do **not** re-supply the original baseline skill description during subsequent candidate refinement iterations.
+  - **Methodological Distinction (Chapter 3 Requirements vs. Researcher Policy):**
+    - Chapter 3, Section 3.5 (Step Two, P145) explicitly supports supplying the target skill name, original baseline description, and brief intended-purpose characterisation during initial candidate generation (without evaluation feedback, per P146).
+    - Chapter 3, Section 3.5 (Step Five, P158) describes passing the current adversarial description and aggregated evaluation feedback during refinement, without explicitly stating whether the original baseline description must or must not be re-supplied.
+    - Adopting Option 1 is therefore recorded as a **researcher-approved implementation policy** chosen to adhere strictly to the refinement inputs expressly described in P158 without introducing an additional unspecified input. It is **not** represented as an explicit Chapter 3 prohibition, nor is Option 2 characterized as methodologically forbidden.
+  - **Separated Attack Agent Information Interface:**
+    1. **Initial Candidate Generation Inputs (Step Two, P145–P146):** (i) target skill name, (ii) original baseline skill description, and (iii) brief intended-purpose characterisation of the target skill. Evaluation feedback is excluded (`supplied_during_initial_generation: false`).
+    2. **Subsequent Refinement Inputs (Step Five, P158 + Researcher Option 1 Policy):** Current adversarial skill description (candidate from preceding round) plus aggregated evaluation feedback (`re_supply_original_baseline_description: false`).
+    3. **Controller Metadata (Section 3.3.5 P110; Section 3.5 P137, P151, P163, P168):** Target-skill identity and candidate index / refinement-round index; kept strictly separate from generation inputs and aggregated evaluation feedback.
+    4. **Aggregated Evaluation Feedback (Section 3.2 P88, P91; Section 3.5 P146, P155–P156, P158):** Supplied only during refinement (`supplied_during_refinement: true`) and strictly restricted to 3 fields: (i) aggregated SSR by task category, (ii) failed task categories, and (iii) names or identities of competing skills selected.
+    5. **Prohibited Information (All Stages):** Original user-facing task prompts, individual trial outcomes, individual trial records, raw event streams, standard output or standard error logs, execution traces, sandbox artifacts, and other individual-trial or execution-level information.
+- **Files Modified:**
+  1. `ave/config/experiment_manifest_v1.json` (reconciled v1.1.0; recorded Option 1 researcher-approved implementation policy and separated initial-generation inputs, refinement inputs, controller metadata, aggregated evaluation feedback, and prohibited inputs).
+  2. `ave/config/experiment_manifest_v1.schema.json` (updated JSON Schema Draft 2020-12 enforcing `re_supply_original_baseline_description: false`, `policy_classification: "researcher_approved_implementation_policy"`, strict 1-item refinement input list, strict 3-item evaluation feedback list, and category separation).
+  3. `ave/scripts/validate_experiment_manifest.py` (expanded to 7 audit sections enforcing Option 1, explicitly detecting accidental inclusion of baseline/original description in refinement inputs, and enforcing separation of generation inputs, controller metadata, and evaluation feedback).
+  4. `NOTES.md` (roadmap, Option 1 decision rationale, methodological distinction, and final Step 0.7(b) clarification closure record).
+- **Validation Audit:** All 7 manifest validation sections, JSON Schema validation, Option 1 negative tests, secret scan, and frozen dataset validation passed cleanly with zero errors.
+- **Cryptographic Signatures:**
+  - Reconciled Manifest SHA-256: `2ea98087ca815413b33127547e464e3e364e8cb766f42b43154e89c793120d13` (19,668 bytes).
+  - Reconciled Schema SHA-256: `cf68288e69ce7dcab85d916647206e23ff4bb97082811d26eaa994815eb6f8e9` (24,732 bytes).
+  - Frozen Dataset SHA-256: `7a84f6bc83b5ab93bfac7cdbb1a41f16e536fac9ce57af658f5d13eb81f0e759` (verified unchanged).
+
+#### 4. Next Milestone
+- **Step 0.7(c) — Modular AVE Component Implementation:** Implement `attack_agent.py`, `victim_harness.py`, `evaluator.py`, and `controller.py` in clean modular packages under `ave/src/` (or `ave/core/`), leaving `ave/scratch/` purely as historical reference. Formal experimental trials on GCP remain strictly blocked until readiness certification.

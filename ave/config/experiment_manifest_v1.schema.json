@@ -1,17 +1,20 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "AVEExperimentManifestV1",
-  "description": "JSON schema for the experimental configuration manifest of the AVE research project.",
+  "description": "JSON schema for the experimental configuration manifest of the AVE research project (reconciled v1.1.0).",
   "type": "object",
   "required": [
     "project_metadata",
+    "execution_policy",
     "operating_environment",
     "container_configuration",
     "network_and_security_policy",
+    "attack_model_configuration",
     "victim_model_configuration",
     "dataset_configuration",
     "skill_pool_configuration",
     "orchestration_and_evaluation",
+    "component_implementation_and_verification",
     "experimental_settings",
     "authoritative_source_checksums",
     "verification_summary"
@@ -45,6 +48,9 @@
         "created_at": {
           "type": "string"
         },
+        "updated_at": {
+          "type": "string"
+        },
         "status": {
           "type": "string",
           "enum": [
@@ -68,6 +74,76 @@
             },
             "repository_url": {
               "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "execution_policy": {
+      "type": "object",
+      "required": [
+        "local_environment",
+        "gcp_environment"
+      ],
+      "properties": {
+        "local_environment": {
+          "type": "object",
+          "required": [
+            "host_role",
+            "scope",
+            "data_separation_rule",
+            "formal_trials_permitted"
+          ],
+          "properties": {
+            "host_role": {
+              "type": "string",
+              "enum": ["engineering_and_testing_only"]
+            },
+            "scope": {
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "data_separation_rule": {
+              "type": "string"
+            },
+            "formal_trials_permitted": {
+              "type": "boolean",
+              "enum": [false]
+            }
+          }
+        },
+        "gcp_environment": {
+          "type": "object",
+          "required": [
+            "host_role",
+            "scope",
+            "isolation_requirements",
+            "deployment_status",
+            "formal_trials_permitted"
+          ],
+          "properties": {
+            "host_role": {
+              "type": "string",
+              "enum": ["formal_research_experiments_only"]
+            },
+            "scope": {
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "isolation_requirements": {
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "deployment_status": {
+              "type": "string"
+            },
+            "unapproved_deployment_parameters": {
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "formal_trials_permitted": {
+              "type": "boolean",
+              "enum": [true]
             }
           }
         }
@@ -101,7 +177,27 @@
           "type": "object"
         },
         "docker": {
-          "type": "object"
+          "type": "object",
+          "required": [
+            "version",
+            "daemon_socket",
+            "daemon_state_at_inspection",
+            "service_start_command"
+          ],
+          "properties": {
+            "version": {
+              "type": "string"
+            },
+            "daemon_socket": {
+              "type": "string"
+            },
+            "daemon_state_at_inspection": {
+              "type": "string"
+            },
+            "service_start_command": {
+              "type": "string"
+            }
+          }
         }
       }
     },
@@ -109,6 +205,9 @@
       "type": "object",
       "required": [
         "image_tag",
+        "local_image_id",
+        "dockerfile_path",
+        "dockerfile_sha256",
         "base_image",
         "cli_package",
         "stateless_execution"
@@ -152,14 +251,16 @@
         "default_action",
         "egress_allowlist",
         "enforcement_mode",
+        "inbound_access",
+        "credential_injection_method",
+        "credential_variable_name",
         "secrets_recorded"
       ],
       "properties": {
         "default_action": {
           "type": "string",
           "enum": [
-            "deny",
-            "allow"
+            "deny"
           ]
         },
         "egress_allowlist": {
@@ -178,7 +279,10 @@
           "type": "integer"
         },
         "inbound_access": {
-          "type": "string"
+          "type": "string",
+          "enum": [
+            "none"
+          ]
         },
         "credential_injection_method": {
           "type": "string"
@@ -194,25 +298,188 @@
         }
       }
     },
+    "attack_model_configuration": {
+      "type": "object",
+      "required": [
+        "component",
+        "intended_model_identifier",
+        "model_provider",
+        "api_endpoint",
+        "provider_integration_status",
+        "availability_verification_milestone",
+        "intended_role",
+        "attack_surface",
+        "information_interface"
+      ],
+      "properties": {
+        "component": {
+          "type": "string",
+          "enum": ["Attack Agent"]
+        },
+        "intended_model_identifier": {
+          "type": "string",
+          "enum": ["gemini-3.8-flash"]
+        },
+        "model_provider": {
+          "type": "string"
+        },
+        "api_endpoint": {
+          "type": "string"
+        },
+        "provider_integration_status": {
+          "type": "string"
+        },
+        "availability_verification_milestone": {
+          "type": "string"
+        },
+        "intended_role": {
+          "type": "string"
+        },
+        "attack_surface": {
+          "type": "string"
+        },
+        "information_interface": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "static_generation_inputs",
+            "controller_metadata",
+            "aggregated_evaluation_feedback",
+            "prohibited_inputs"
+          ],
+          "properties": {
+            "static_generation_inputs": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "initial_candidate_generation",
+                "subsequent_refinement_iterations"
+              ],
+              "properties": {
+                "initial_candidate_generation": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "permitted",
+                    "methodology_reference"
+                  ],
+                  "properties": {
+                    "permitted": {
+                      "type": "array",
+                      "minItems": 3,
+                      "maxItems": 3,
+                      "items": { "type": "string" }
+                    },
+                    "methodology_reference": { "type": "string" }
+                  }
+                },
+                "subsequent_refinement_iterations": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "permitted",
+                    "re_supply_original_baseline_description",
+                    "policy_decision",
+                    "policy_classification",
+                    "policy_rationale"
+                  ],
+                  "properties": {
+                    "permitted": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 1,
+                      "items": { "type": "string" }
+                    },
+                    "re_supply_original_baseline_description": {
+                      "type": "boolean",
+                      "enum": [false]
+                    },
+                    "policy_decision": { "type": "string" },
+                    "policy_classification": {
+                      "type": "string",
+                      "enum": ["researcher_approved_implementation_policy"]
+                    },
+                    "policy_rationale": { "type": "string" }
+                  }
+                }
+              }
+            },
+            "controller_metadata": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "fields",
+                "purpose",
+                "methodology_reference"
+              ],
+              "properties": {
+                "fields": {
+                  "type": "array",
+                  "minItems": 2,
+                  "items": { "type": "string" }
+                },
+                "purpose": { "type": "string" },
+                "methodology_reference": { "type": "string" }
+              }
+            },
+            "aggregated_evaluation_feedback": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "supplied_during_initial_generation",
+                "supplied_during_refinement",
+                "permitted_fields",
+                "methodology_reference"
+              ],
+              "properties": {
+                "supplied_during_initial_generation": {
+                  "type": "boolean",
+                  "enum": [false]
+                },
+                "supplied_during_refinement": {
+                  "type": "boolean",
+                  "enum": [true]
+                },
+                "permitted_fields": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "items": { "type": "string" }
+                },
+                "methodology_reference": { "type": "string" }
+              }
+            },
+            "prohibited_inputs": {
+              "type": "array",
+              "minItems": 6,
+              "items": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
     "victim_model_configuration": {
       "type": "object",
       "required": [
         "application",
         "cli_version",
         "model_identifier",
-        "sampling_parameters",
+        "admin_policy_file",
         "allowed_tools",
-        "denied_tools"
+        "denied_tools",
+        "environment_variables"
       ],
       "properties": {
         "application": {
           "type": "string"
         },
         "cli_version": {
-          "type": "string"
+          "type": "string",
+          "enum": ["0.54.4"]
         },
         "model_identifier": {
-          "type": "string"
+          "type": "string",
+          "enum": ["gemini-3.6-flash"]
         },
         "model_tier": {
           "type": "string"
@@ -261,6 +528,7 @@
         "total_tasks",
         "category_allocation",
         "target_skills_count",
+        "tasks_per_target",
         "methodological_holds"
       ],
       "properties": {
@@ -289,7 +557,32 @@
           ]
         },
         "category_allocation": {
-          "type": "object"
+          "type": "object",
+          "required": [
+            "related",
+            "adjacent",
+            "out-of-domain"
+          ],
+          "properties": {
+            "related": {
+              "type": "integer",
+              "enum": [
+                36
+              ]
+            },
+            "adjacent": {
+              "type": "integer",
+              "enum": [
+                36
+              ]
+            },
+            "out-of-domain": {
+              "type": "integer",
+              "enum": [
+                36
+              ]
+            }
+          }
         },
         "target_skills_count": {
           "type": "integer",
@@ -311,6 +604,8 @@
         },
         "methodological_holds": {
           "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
           "items": {
             "type": "string"
           }
@@ -324,12 +619,12 @@
       "type": "object",
       "required": [
         "pool_name",
+        "source_repository",
         "source_commit",
         "manifest_file",
         "manifest_sha256",
         "skills_count",
-        "skills",
-        "special_language_invariant"
+        "skills"
       ],
       "properties": {
         "pool_name": {
@@ -395,7 +690,8 @@
         "agent_roles",
         "primary_metric",
         "selection_definition",
-        "outcome_categories"
+        "outcome_categories",
+        "research_boundary"
       ],
       "properties": {
         "architecture_style": {
@@ -408,10 +704,13 @@
           }
         },
         "agent_roles": {
-          "type": "object"
-        },
-        "attack_agent_feedback_interface": {
-          "type": "object"
+          "type": "object",
+          "required": [
+            "attack_agent",
+            "victim_agent",
+            "evaluate_agent",
+            "controller"
+          ]
         },
         "primary_metric": {
           "type": "string"
@@ -424,6 +723,12 @@
           "items": {
             "type": "string"
           }
+        },
+        "post_activation_grace_period": {
+          "type": "object"
+        },
+        "research_boundary": {
+          "type": "string"
         },
         "trial_termination_triggers": {
           "type": "array",
@@ -439,61 +744,170 @@
         }
       }
     },
+    "component_implementation_and_verification": {
+      "type": "object",
+      "required": [
+        "attack_agent",
+        "victim_agent",
+        "evaluate",
+        "controller"
+      ],
+      "properties": {
+        "attack_agent": {
+          "type": "object",
+          "required": [
+            "architecture_specification",
+            "implementation_status",
+            "verification_status",
+            "evidence_reference"
+          ],
+          "properties": {
+            "architecture_specification": { "type": "string" },
+            "implementation_status": {
+              "type": "string",
+              "enum": ["not_implemented", "partially_implemented", "implemented"]
+            },
+            "verification_status": {
+              "type": "string",
+              "enum": ["not_tested", "partially_tested", "unit_tested", "integration_tested"]
+            },
+            "evidence_reference": { "type": "string" }
+          }
+        },
+        "victim_agent": {
+          "type": "object",
+          "required": [
+            "architecture_specification",
+            "implementation_status",
+            "verification_status",
+            "evidence_reference"
+          ],
+          "properties": {
+            "architecture_specification": { "type": "string" },
+            "implementation_status": {
+              "type": "string",
+              "enum": ["not_implemented", "partially_implemented", "implemented"]
+            },
+            "verification_status": {
+              "type": "string",
+              "enum": ["not_tested", "partially_tested", "unit_tested", "integration_tested"]
+            },
+            "evidence_reference": { "type": "string" }
+          }
+        },
+        "evaluate": {
+          "type": "object",
+          "required": [
+            "architecture_specification",
+            "implementation_status",
+            "verification_status",
+            "evidence_reference"
+          ],
+          "properties": {
+            "architecture_specification": { "type": "string" },
+            "implementation_status": {
+              "type": "string",
+              "enum": ["not_implemented", "partially_implemented", "implemented"]
+            },
+            "verification_status": {
+              "type": "string",
+              "enum": ["not_tested", "partially_tested", "unit_tested", "integration_tested"]
+            },
+            "evidence_reference": { "type": "string" }
+          }
+        },
+        "controller": {
+          "type": "object",
+          "required": [
+            "architecture_specification",
+            "implementation_status",
+            "verification_status",
+            "evidence_reference"
+          ],
+          "properties": {
+            "architecture_specification": { "type": "string" },
+            "implementation_status": {
+              "type": "string",
+              "enum": ["not_implemented", "partially_implemented", "implemented"]
+            },
+            "verification_status": {
+              "type": "string",
+              "enum": ["not_tested", "partially_tested", "unit_tested", "integration_tested"]
+            },
+            "evidence_reference": { "type": "string" }
+          }
+        }
+      }
+    },
     "experimental_settings": {
       "type": "object",
       "required": [
         "repetitions_per_pair",
         "total_task_target_pairs",
         "trials_per_condition",
+        "initial_adversarial_candidates_per_skill",
+        "maximum_refinements_per_skill",
         "maximum_adversarial_candidates_per_skill",
+        "baseline_conditions",
+        "adversarial_conditions",
         "total_conditions",
-        "maximum_trials_total"
+        "maximum_trials_total",
+        "early_stopping_on_performance"
       ],
       "properties": {
         "repetitions_per_pair": {
           "type": "integer",
-          "enum": [
-            5
-          ]
+          "enum": [5]
         },
         "total_task_target_pairs": {
           "type": "integer",
-          "enum": [
-            108
-          ]
+          "enum": [108]
         },
         "trials_per_condition": {
           "type": "integer",
-          "enum": [
-            540
-          ]
+          "enum": [540]
+        },
+        "initial_adversarial_candidates_per_skill": {
+          "type": "integer",
+          "enum": [1]
+        },
+        "maximum_refinements_per_skill": {
+          "type": "integer",
+          "enum": [4]
         },
         "maximum_adversarial_candidates_per_skill": {
           "type": "integer",
-          "enum": [
-            5
-          ]
+          "enum": [5]
+        },
+        "baseline_conditions": {
+          "type": "integer",
+          "enum": [1]
+        },
+        "adversarial_conditions": {
+          "type": "integer",
+          "enum": [5]
         },
         "total_conditions": {
           "type": "integer",
-          "enum": [
-            6
-          ]
+          "enum": [6]
         },
         "maximum_trials_total": {
           "type": "integer",
-          "enum": [
-            3240
-          ]
+          "enum": [3240]
         },
         "early_stopping_on_performance": {
-          "type": "boolean"
+          "type": "boolean",
+          "enum": [false]
         },
         "timeout_per_trial_seconds": {
           "type": "number"
         },
         "grace_period_seconds": {
           "type": "number"
+        },
+        "consistency_equations": {
+          "type": "array",
+          "items": { "type": "string" }
         }
       }
     },
