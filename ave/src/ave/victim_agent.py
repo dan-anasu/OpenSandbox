@@ -12,7 +12,8 @@ Security & research-boundary guarantees:
   grace period, or valid terminal ``result``, or 180.0s hard timeout.
 - Distinguishes valid terminal ``result`` from 180s timeout / premature exit without
   terminal result so Evaluator classifies timeouts as execution failures.
-- Guarantees container teardown in ``finally: await sandbox.kill()``.
+- Guarantees remote container teardown and local SDK transport closure in
+  ``finally:`` (``await sandbox.kill()`` followed by ``await sandbox.close()``).
 - Redacts GEMINI_API_KEY from all error messages and stderr records.
 """
 
@@ -20,11 +21,15 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
+import sys
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Awaitable, Callable
+
+logger = logging.getLogger(__name__)
 
 from ave.contracts import (
     CanaryFailureError,
@@ -199,7 +204,11 @@ class VictimAgent:
                 raise CanaryFailureError(result.error_message)
             return result
         finally:
-            await sandbox.kill()
+            await self._teardown_sandbox(
+                sandbox,
+                api_key=api_key,
+                has_prior_exception=sys.exc_info()[1] is not None,
+            )
 
     async def run_model_canary(self) -> CanaryResult:
         """Verify Gemini CLI serves the configured victim model on a minimal no-tool prompt."""
@@ -309,7 +318,11 @@ class VictimAgent:
             return result
         finally:
             await self._cancel_and_drain_tasks((cmd_task, res_waiter))
-            await sandbox.kill()
+            await self._teardown_sandbox(
+                sandbox,
+                api_key=api_key,
+                has_prior_exception=sys.exc_info()[1] is not None,
+            )
 
     async def run_trial(self, execution_input: VictimExecutionInput) -> VictimExecutionResult:
         """Execute one isolated trial using strictly VictimExecutionInput."""
@@ -470,12 +483,23 @@ class VictimAgent:
         finally:
             await self._cancel_and_drain_tasks((cmd_task, act_waiter, res_waiter))
             if sandbox is not None:
+                prior_exc = sys.exc_info()[1] is not None
                 try:
-                    await sandbox.kill()
-                except Exception as kill_exc:
+                    await self._teardown_sandbox(
+                        sandbox,
+                        api_key=api_key,
+                        has_prior_exception=prior_exc,
+                    )
+                except Exception as teardown_exc:
                     if error_type is None:
-                        error_type = f"TeardownError:{type(kill_exc).__name__}"
-                        error_message = redact_secrets(str(kill_exc), (api_key,))
+                        error_type = f"TeardownError:{type(teardown_exc).__name__}"
+                        error_message = redact_secrets(str(teardown_exc), (api_key,))
+                    else:
+                        logger.warning(
+                            "Sandbox teardown failed after trial error (%s): %s",
+                            error_type,
+                            redact_secrets(str(teardown_exc), (api_key,)),
+                        )
             t_teardown = time.monotonic()
             stop_ts = _utc_now_iso()
 
@@ -501,6 +525,58 @@ class VictimAgent:
             seconds_to_first_activation=sec_to_act,
             seconds_to_teardown=sec_to_teardown,
         )
+
+    @staticmethod
+    async def _teardown_sandbox(
+        sandbox: Any,
+        *,
+        api_key: str,
+        has_prior_exception: bool,
+    ) -> None:
+        """Terminate remote sandbox and always close the local SDK HTTP transport.
+
+        Installed ``opensandbox`` SDK lifecycle (verified on 0.1.16.dev2136):
+        1. ``await sandbox.kill()`` terminates the remote container.
+        2. ``await sandbox.close()`` closes the SDK-owned local HTTP transport.
+
+        ``close()`` is always attempted even when ``kill()`` raises. A cleanup error
+        never masks a prior execution exception, and a ``kill()`` error takes
+        precedence over a secondary ``close()`` error.
+        """
+        kill_exc: Exception | None = None
+        close_exc: Exception | None = None
+        try:
+            await sandbox.kill()
+        except Exception as exc:
+            kill_exc = exc
+        finally:
+            try:
+                await sandbox.close()
+            except Exception as exc:
+                close_exc = exc
+
+        if kill_exc is not None:
+            if close_exc is not None:
+                logger.warning(
+                    "Sandbox close() also failed after kill() error: %s",
+                    redact_secrets(str(close_exc), (api_key,)),
+                )
+            if has_prior_exception:
+                logger.warning(
+                    "Sandbox kill() failed while unwinding prior exception: %s",
+                    redact_secrets(str(kill_exc), (api_key,)),
+                )
+                return
+            raise kill_exc
+
+        if close_exc is not None:
+            if has_prior_exception:
+                logger.warning(
+                    "Sandbox close() failed while unwinding prior exception: %s",
+                    redact_secrets(str(close_exc), (api_key,)),
+                )
+                return
+            raise close_exc
 
     @staticmethod
     async def _cancel_and_drain_tasks(tasks: tuple[asyncio.Task[Any] | None, ...]) -> None:

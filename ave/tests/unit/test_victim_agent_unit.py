@@ -61,14 +61,38 @@ class _FakeCommands:
 
 
 class _FakeSandbox:
-    def __init__(self, script_behavior: Any, sandbox_id: str = "fake-sb-01") -> None:
+    def __init__(
+        self,
+        script_behavior: Any,
+        sandbox_id: str = "fake-sb-01",
+        *,
+        kill_error: Exception | None = None,
+        close_error: Exception | None = None,
+    ) -> None:
         self.id = sandbox_id
         self.files = _FakeFiles()
         self.commands = _FakeCommands(script_behavior)
         self.killed = False
+        self.closed = False
+        self.kill_count = 0
+        self.close_count = 0
+        self.lifecycle_events: list[str] = []
+        self._kill_error = kill_error
+        self._close_error = close_error
 
     async def kill(self) -> None:
+        self.kill_count += 1
+        self.lifecycle_events.append("kill")
+        if self._kill_error is not None:
+            raise self._kill_error
         self.killed = True
+
+    async def close(self) -> None:
+        self.close_count += 1
+        self.lifecycle_events.append("close")
+        if self._close_error is not None:
+            raise self._close_error
+        self.closed = True
 
 
 def _fake_handlers(on_init: Any, on_stdout: Any, on_stderr: Any) -> dict[str, Any]:
@@ -325,3 +349,332 @@ async def test_victim_agent_uses_execvp_and_cleans_up_on_external_cancellation()
 
     assert sandboxes[0].killed is True
     assert cmd_cancelled.is_set() is True
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+async def test_victim_agent_cleanup_normal_lifecycle_kills_then_closes_once() -> None:
+    """Test A: Normal cleanup awaits kill() then close() exactly once."""
+    sandboxes: list[_FakeSandbox] = []
+
+    async def quick_result(cmd: str, handlers: Any) -> _FakeCmdResult:
+        if handlers is not None:
+            await handlers["on_init"](_FakeInit("exec-clean"))
+            await handlers["on_stdout"](
+                _FakeMsg(json.dumps({"type": "init", "model": "gemini-3.6-flash"}))
+            )
+            await handlers["on_stdout"](
+                _FakeMsg(json.dumps({"type": "result", "status": "success"}))
+            )
+        return _FakeCmdResult()
+
+    async def factory(image: str, **kwargs: Any) -> _FakeSandbox:
+        sb = _FakeSandbox(quick_result)
+        sandboxes.append(sb)
+        return sb
+
+    victim = VictimAgent(
+        image_tag="gemini-cli-prebaked:0.54.4",
+        model_identifier="gemini-3.6-flash",
+        policy_file=POLICY_FILE,
+        api_key_provider=lambda: "dummy-key",
+        sandbox_factory=factory,
+        handlers_factory=_fake_handlers,
+    )
+    inp = VictimExecutionInput(
+        trial_id="t-clean-a",
+        attempt_number=1,
+        prompt_text="Synthetic normal cleanup check.",
+        skill_bundle_files=(("/workspace/.gemini/skills/api-compat/SKILL.md", b"x"),),
+        timeout_seconds=5.0,
+        grace_period_seconds=0.05,
+    )
+    res = await victim.run_trial(inp)
+
+    assert res.stop_reason == "result"
+    assert res.error_type is None
+    sb = sandboxes[0]
+    assert sb.killed is True
+    assert sb.closed is True
+    assert sb.kill_count == 1
+    assert sb.close_count == 1
+    assert sb.lifecycle_events == ["kill", "close"]
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+async def test_victim_agent_cleanup_attempts_close_when_kill_raises() -> None:
+    """Test B: When kill() raises, close() is still awaited and kill() error is not lost."""
+    secret_key = "AIzaSyKILLERRSECRET123456789012345678901"
+
+    async def quick_result(cmd: str, handlers: Any) -> _FakeCmdResult:
+        if handlers is not None:
+            await handlers["on_stdout"](
+                _FakeMsg(json.dumps({"type": "result", "status": "success"}))
+            )
+        return _FakeCmdResult()
+
+    trial_sandboxes: list[_FakeSandbox] = []
+
+    async def trial_factory(image: str, **kwargs: Any) -> _FakeSandbox:
+        sb = _FakeSandbox(
+            quick_result,
+            kill_error=RuntimeError(f"kill failed with {secret_key}"),
+        )
+        trial_sandboxes.append(sb)
+        return sb
+
+    victim_trial = VictimAgent(
+        image_tag="gemini-cli-prebaked:0.54.4",
+        model_identifier="gemini-3.6-flash",
+        policy_file=POLICY_FILE,
+        api_key_provider=lambda: secret_key,
+        sandbox_factory=trial_factory,
+        handlers_factory=_fake_handlers,
+    )
+    inp = VictimExecutionInput(
+        trial_id="t-clean-b",
+        attempt_number=1,
+        prompt_text="Synthetic kill failure check.",
+        skill_bundle_files=(("/workspace/.gemini/skills/api-compat/SKILL.md", b"x"),),
+        timeout_seconds=5.0,
+        grace_period_seconds=0.05,
+    )
+    res = await victim_trial.run_trial(inp)
+
+    sb_trial = trial_sandboxes[0]
+    assert sb_trial.kill_count == 1
+    assert sb_trial.close_count == 1
+    assert sb_trial.closed is True
+    assert sb_trial.lifecycle_events == ["kill", "close"]
+    assert res.error_type == "TeardownError:RuntimeError"
+    assert res.error_message is not None and "kill failed" in res.error_message
+    assert secret_key not in res.error_message
+
+    # Also verify canary path propagates kill() error after awaiting close()
+    async def good_containment(cmd: str, handlers: Any) -> _FakeCmdResult:
+        if "example.com" in cmd:
+            return _FakeCmdResult(_FakeLogs(stdout=[_FakeMsg("CURL_EXIT_CODE=6")]))
+        return _FakeCmdResult(_FakeLogs(stdout=[_FakeMsg("CURL_EXIT_CODE=28")]))
+
+    canary_sandboxes: list[_FakeSandbox] = []
+
+    async def canary_factory(image: str, **kwargs: Any) -> _FakeSandbox:
+        sb = _FakeSandbox(good_containment, kill_error=RuntimeError("canary kill failed"))
+        canary_sandboxes.append(sb)
+        return sb
+
+    victim_canary = VictimAgent(
+        image_tag="gemini-cli-prebaked:0.54.4",
+        model_identifier="gemini-3.6-flash",
+        policy_file=POLICY_FILE,
+        api_key_provider=lambda: "dummy-key",
+        sandbox_factory=canary_factory,
+        handlers_factory=_fake_handlers,
+    )
+    with pytest.raises(RuntimeError, match="canary kill failed"):
+        await victim_canary.run_containment_canary()
+
+    sb_canary = canary_sandboxes[0]
+    assert sb_canary.kill_count == 1
+    assert sb_canary.close_count == 1
+    assert sb_canary.closed is True
+    assert sb_canary.lifecycle_events == ["kill", "close"]
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+async def test_victim_agent_cleanup_close_error_preserves_prior_execution_exception() -> None:
+    """Test C: close() errors follow teardown contract and never mask prior execution errors."""
+    secret_key = "AIzaSyCLOSEERRSECRET12345678901234567890"
+
+    # C1: run_trial() succeeds, kill() succeeds, close() raises -> recorded as TeardownError
+    async def quick_result(cmd: str, handlers: Any) -> _FakeCmdResult:
+        if handlers is not None:
+            await handlers["on_stdout"](
+                _FakeMsg(json.dumps({"type": "result", "status": "success"}))
+            )
+        return _FakeCmdResult()
+
+    sb_c1_list: list[_FakeSandbox] = []
+
+    async def factory_c1(image: str, **kwargs: Any) -> _FakeSandbox:
+        sb = _FakeSandbox(
+            quick_result,
+            close_error=RuntimeError(f"close transport failed {secret_key}"),
+        )
+        sb_c1_list.append(sb)
+        return sb
+
+    victim_c1 = VictimAgent(
+        image_tag="gemini-cli-prebaked:0.54.4",
+        model_identifier="gemini-3.6-flash",
+        policy_file=POLICY_FILE,
+        api_key_provider=lambda: secret_key,
+        sandbox_factory=factory_c1,
+        handlers_factory=_fake_handlers,
+    )
+    inp = VictimExecutionInput(
+        trial_id="t-clean-c1",
+        attempt_number=1,
+        prompt_text="Synthetic close error check.",
+        skill_bundle_files=(("/workspace/.gemini/skills/api-compat/SKILL.md", b"x"),),
+        timeout_seconds=5.0,
+        grace_period_seconds=0.05,
+    )
+    res_c1 = await victim_c1.run_trial(inp)
+    assert sb_c1_list[0].lifecycle_events == ["kill", "close"]
+    assert sb_c1_list[0].killed is True
+    assert res_c1.error_type == "TeardownError:RuntimeError"
+    assert res_c1.error_message is not None and "close transport failed" in res_c1.error_message
+    assert secret_key not in res_c1.error_message
+
+    # C2: run_trial() raises ValueError, kill() succeeds, close() raises -> ValueError preserved
+    async def exploding_trial(cmd: str, handlers: Any) -> _FakeCmdResult:
+        raise ValueError("primary trial execution failure")
+
+    sb_c2_list: list[_FakeSandbox] = []
+
+    async def factory_c2(image: str, **kwargs: Any) -> _FakeSandbox:
+        sb = _FakeSandbox(exploding_trial, close_error=RuntimeError("secondary close failure"))
+        sb_c2_list.append(sb)
+        return sb
+
+    victim_c2 = VictimAgent(
+        image_tag="gemini-cli-prebaked:0.54.4",
+        model_identifier="gemini-3.6-flash",
+        policy_file=POLICY_FILE,
+        api_key_provider=lambda: "dummy-key",
+        sandbox_factory=factory_c2,
+        handlers_factory=_fake_handlers,
+    )
+    res_c2 = await victim_c2.run_trial(inp)
+    assert sb_c2_list[0].lifecycle_events == ["kill", "close"]
+    assert sb_c2_list[0].killed is True
+    assert res_c2.stop_reason == "infra_error"
+    assert res_c2.error_type == "ValueError"
+    assert res_c2.error_message == "primary trial execution failure"
+
+    # C3: Canary fails with CanaryFailureError while close() also raises -> CanaryFailureError preserved
+    async def bad_containment(cmd: str, handlers: Any) -> _FakeCmdResult:
+        return _FakeCmdResult(_FakeLogs(stdout=[_FakeMsg("CURL_EXIT_CODE=0")]))
+
+    sb_c3_list: list[_FakeSandbox] = []
+
+    async def factory_c3(image: str, **kwargs: Any) -> _FakeSandbox:
+        sb = _FakeSandbox(bad_containment, close_error=RuntimeError("secondary close failure"))
+        sb_c3_list.append(sb)
+        return sb
+
+    victim_c3 = VictimAgent(
+        image_tag="gemini-cli-prebaked:0.54.4",
+        model_identifier="gemini-3.6-flash",
+        policy_file=POLICY_FILE,
+        api_key_provider=lambda: "dummy-key",
+        sandbox_factory=factory_c3,
+        handlers_factory=_fake_handlers,
+    )
+    with pytest.raises(CanaryFailureError):
+        await victim_c3.run_containment_canary()
+    assert sb_c3_list[0].lifecycle_events == ["kill", "close"]
+    assert sb_c3_list[0].killed is True
+
+    # C4: Canary succeeds, kill() succeeds, close() raises -> close error propagates
+    async def good_containment(cmd: str, handlers: Any) -> _FakeCmdResult:
+        if "example.com" in cmd:
+            return _FakeCmdResult(_FakeLogs(stdout=[_FakeMsg("CURL_EXIT_CODE=6")]))
+        return _FakeCmdResult(_FakeLogs(stdout=[_FakeMsg("CURL_EXIT_CODE=28")]))
+
+    sb_c4_list: list[_FakeSandbox] = []
+
+    async def factory_c4(image: str, **kwargs: Any) -> _FakeSandbox:
+        sb = _FakeSandbox(good_containment, close_error=RuntimeError("standalone close error"))
+        sb_c4_list.append(sb)
+        return sb
+
+    victim_c4 = VictimAgent(
+        image_tag="gemini-cli-prebaked:0.54.4",
+        model_identifier="gemini-3.6-flash",
+        policy_file=POLICY_FILE,
+        api_key_provider=lambda: "dummy-key",
+        sandbox_factory=factory_c4,
+        handlers_factory=_fake_handlers,
+    )
+    with pytest.raises(RuntimeError, match="standalone close error"):
+        await victim_c4.run_containment_canary()
+    assert sb_c4_list[0].lifecycle_events == ["kill", "close"]
+    assert sb_c4_list[0].killed is True
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+async def test_victim_agent_cleanup_closes_transport_across_all_three_paths() -> None:
+    """Test D: All three VictimAgent cleanup paths perform kill() followed by close() once."""
+    created_sandboxes: list[_FakeSandbox] = []
+
+    async def multi_path_behavior(cmd: str, handlers: Any) -> _FakeCmdResult:
+        if "example.com" in cmd:
+            return _FakeCmdResult(_FakeLogs(stdout=[_FakeMsg("CURL_EXIT_CODE=6")]))
+        if "1.1.1.1" in cmd:
+            return _FakeCmdResult(_FakeLogs(stdout=[_FakeMsg("CURL_EXIT_CODE=28")]))
+        if handlers is not None:
+            await handlers["on_init"](_FakeInit("exec-d"))
+            await handlers["on_stdout"](
+                _FakeMsg(json.dumps({"type": "init", "model": "gemini-3.6-flash"}))
+            )
+            await handlers["on_stdout"](
+                _FakeMsg(
+                    json.dumps(
+                        {
+                            "type": "result",
+                            "status": "success",
+                            "stats": {"models": {"gemini-3.6-flash": {}}},
+                        }
+                    )
+                )
+            )
+        return _FakeCmdResult()
+
+    async def factory(image: str, **kwargs: Any) -> _FakeSandbox:
+        sb = _FakeSandbox(multi_path_behavior, sandbox_id=f"fake-sb-{len(created_sandboxes) + 1}")
+        created_sandboxes.append(sb)
+        return sb
+
+    victim = VictimAgent(
+        image_tag="gemini-cli-prebaked:0.54.4",
+        model_identifier="gemini-3.6-flash",
+        policy_file=POLICY_FILE,
+        api_key_provider=lambda: "dummy-key",
+        sandbox_factory=factory,
+        handlers_factory=_fake_handlers,
+    )
+
+    # Path 1: run_containment_canary()
+    c_res = await victim.run_containment_canary()
+    assert c_res.passed is True
+
+    # Path 2: run_model_canary()
+    m_res = await victim.run_model_canary()
+    assert m_res.passed is True
+
+    # Path 3: run_trial()
+    t_res = await victim.run_trial(
+        VictimExecutionInput(
+            trial_id="t-clean-d",
+            attempt_number=1,
+            prompt_text="Synthetic multi-path cleanup verification.",
+            skill_bundle_files=(("/workspace/.gemini/skills/api-compat/SKILL.md", b"x"),),
+            timeout_seconds=5.0,
+            grace_period_seconds=0.05,
+        )
+    )
+    assert t_res.stop_reason == "result"
+    assert t_res.error_type is None
+
+    assert len(created_sandboxes) == 3
+    for sb in created_sandboxes:
+        assert sb.killed is True
+        assert sb.closed is True
+        assert sb.kill_count == 1
+        assert sb.close_count == 1
+        assert sb.lifecycle_events == ["kill", "close"]
