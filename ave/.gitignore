@@ -1,0 +1,6 @@
+# AVE Python 3.10 environment (untracked local artifacts)
+.venv/
+outputs/
+**/__pycache__/
+*.pyc
+.pytest_cache/

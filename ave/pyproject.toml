@@ -1,0 +1,10 @@
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+markers = [
+    "unit: Pure deterministic unit and security-boundary tests (no Docker, no API calls).",
+    "integration: Opt-in local OpenSandbox integration smoke tests (Step 0.7(d) only).",
+    "api_smoke: Opt-in local Gemini API smoke tests (Step 0.7(d) only).",
+    "e2e_smoke: Opt-in local synthetic end-to-end smoke tests (Step 0.7(d) only).",
+]

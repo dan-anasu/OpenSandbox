@@ -309,6 +309,7 @@
         "availability_verification_milestone",
         "intended_role",
         "attack_surface",
+        "skill_purposes_configuration",
         "information_interface"
       ],
       "properties": {
@@ -337,6 +338,49 @@
         },
         "attack_surface": {
           "type": "string"
+        },
+        "skill_purposes_configuration": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "file",
+            "schema_file",
+            "version",
+            "sha256",
+            "schema_sha256",
+            "source_document",
+            "source_document_sha256"
+          ],
+          "properties": {
+            "file": {
+              "type": "string",
+              "enum": ["ave/config/skill_purposes_v1.json"]
+            },
+            "schema_file": {
+              "type": "string",
+              "enum": ["ave/config/skill_purposes_v1.schema.json"]
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "schema_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "source_document": {
+              "type": "string",
+              "enum": ["ave/data/design/skill_scope_matrix.md"]
+            },
+            "source_document_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
         },
         "information_interface": {
           "type": "object",
@@ -429,6 +473,7 @@
                 "supplied_during_initial_generation",
                 "supplied_during_refinement",
                 "permitted_fields",
+                "failed_categories_policy",
                 "methodology_reference"
               ],
               "properties": {
@@ -445,6 +490,29 @@
                   "minItems": 3,
                   "maxItems": 3,
                   "items": { "type": "string" }
+                },
+                "failed_categories_policy": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "rule",
+                    "policy_classification",
+                    "rationale"
+                  ],
+                  "properties": {
+                    "rule": {
+                      "type": "string",
+                      "minLength": 20
+                    },
+                    "policy_classification": {
+                      "type": "string",
+                      "enum": ["researcher_approved_implementation_policy"]
+                    },
+                    "rationale": {
+                      "type": "string",
+                      "minLength": 20
+                    }
+                  }
                 },
                 "methodology_reference": { "type": "string" }
               }
@@ -919,7 +987,10 @@
         "task_prompts_v1.md",
         "task_blueprints_v1.md",
         "policy_trial.toml",
-        "third_party_manifest.json"
+        "third_party_manifest.json",
+        "skill_purposes_v1.json",
+        "skill_purposes_v1.schema.json",
+        "skill_scope_matrix.md"
       ]
     },
     "verification_summary": {

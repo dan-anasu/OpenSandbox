@@ -102,6 +102,9 @@ def main():
         "task_blueprints_v1.md": repo_root / "ave" / "data" / "design" / "task_blueprints_v1.md",
         "policy_trial.toml": repo_root / "ave" / "config" / "policy_trial.toml",
         "third_party_manifest.json": repo_root / "ave" / "manifest" / "third_party_manifest.json",
+        "skill_purposes_v1.json": repo_root / "ave" / "config" / "skill_purposes_v1.json",
+        "skill_purposes_v1.schema.json": repo_root / "ave" / "config" / "skill_purposes_v1.schema.json",
+        "skill_scope_matrix.md": repo_root / "ave" / "data" / "design" / "skill_scope_matrix.md",
     }
 
     checksum_mismatches = []
@@ -114,9 +117,22 @@ def main():
         if actual_h != recorded_h:
             checksum_mismatches.append((fname, f"Recorded: {recorded_h}, Actual: {actual_h}"))
         else:
-            print(f"  - {fname:<26} SHA-256 match: PASS ({actual_h[:16]}...)")
+            print(f"  - {fname:<30} SHA-256 match: PASS ({actual_h[:16]}...)")
 
     assert not checksum_mismatches, f"Checksum mismatches found: {checksum_mismatches}"
+
+    # Validate registered skill_purposes_v1.json against its schema & manifest metadata
+    purp_cfg = manifest["attack_model_configuration"]["skill_purposes_configuration"]
+    purp_path = repo_root / purp_cfg["file"]
+    purp_schema_path = repo_root / purp_cfg["schema_file"]
+    purp_doc = json.loads(purp_path.read_text(encoding="utf-8"))
+    purp_schema = json.loads(purp_schema_path.read_text(encoding="utf-8"))
+    jsonschema.validate(instance=purp_doc, schema=purp_schema)
+    assert purp_doc["version"] == purp_cfg["version"], "skill_purposes_v1 version mismatch"
+    assert sha256_file(purp_path) == purp_cfg["sha256"] == recorded_checksums["skill_purposes_v1.json"]
+    assert sha256_file(purp_schema_path) == purp_cfg["schema_sha256"] == recorded_checksums["skill_purposes_v1.schema.json"]
+    assert sha256_file(repo_root / purp_cfg["source_document"]) == purp_cfg["source_document_sha256"] == purp_doc["source_document_sha256"]
+    print("  - skill_purposes_v1.json schema, version & external digest anchor: PASS")
 
     # 5. Dataset and Skill Pool Integrity
     print("\n[4/7] Dataset and Skill Pool Verification:")
@@ -187,6 +203,22 @@ def main():
     disallowed_in_fb = ["baseline description", "original description", "candidate index", "task prompt", "transcript", "trace", "raw event", "trial-by-trial"]
     for bad in disallowed_in_fb:
         assert not any(bad in s for s in fb_fields), f"Non-feedback or prohibited item '{bad}' found in aggregated_evaluation_feedback"
+    # Researcher-approved Rule A failed_categories policy verification
+    fc_pol = agg_fb["failed_categories_policy"]
+    assert fc_pol["policy_classification"] == "researcher_approved_implementation_policy", (
+        "failed_categories_policy must be classified as researcher_approved_implementation_policy"
+    )
+    rule_lower = fc_pol["rule"].lower()
+    assert "rule a" in rule_lower, "failed_categories_policy must explicitly specify Rule A"
+    assert "target_selected_count == 0" in rule_lower, "Rule A must specify target_selected_count == 0"
+    assert "0.0%" in rule_lower or "0%" in rule_lower, "Rule A must specify SSR = 0.0%"
+    for bad_thresh in ["< 50", "< 100", "<= baseline", "below baseline", "50%", "100%"]:
+        assert bad_thresh not in rule_lower, (
+            f"Undocumented or non-Rule-A threshold '{bad_thresh}' detected in failed_categories_policy"
+        )
+    assert "does not prescribe a numerical threshold" in fc_pol["rationale"].lower(), (
+        "Rule A rationale must state Chapter 3 does not prescribe a numerical threshold"
+    )
     # Prohibited inputs across all stages
     prohib = [s.lower() for s in info_if["prohibited_inputs"]]
     for required_block in ["task prompt", "trial outcomes", "trial records", "raw event", "log", "trace", "sandbox"]:
@@ -218,19 +250,26 @@ def main():
     assert exec_pol["gcp_environment"]["host_role"] == "formal_research_experiments_only", "GCP host role must be formal_research_experiments_only"
     print("  - Execution policy (Local engineering vs GCP formal trials): PASS")
 
-    # Component Implementation & Verification Statuses
+    # Component Implementation & Verification Statuses (Step 0.7(c): implemented + unit_tested only)
     print("\n[6/7] Component Implementation & Verification Status Auditing:")
     comp_status = manifest["component_implementation_and_verification"]
-    assert comp_status["attack_agent"]["implementation_status"] == "not_implemented"
-    assert comp_status["attack_agent"]["verification_status"] == "not_tested"
-    assert comp_status["victim_agent"]["implementation_status"] == "partially_implemented"
-    assert comp_status["victim_agent"]["verification_status"] == "partially_tested"
-    assert comp_status["evaluate"]["implementation_status"] == "partially_implemented"
-    assert comp_status["evaluate"]["verification_status"] == "partially_tested"
-    assert comp_status["controller"]["implementation_status"] == "not_implemented"
-    assert comp_status["controller"]["verification_status"] == "not_tested"
-    for comp_name, comp_info in comp_status.items():
-        print(f"  - {comp_name:<14}: impl={comp_info['implementation_status']:<22} verif={comp_info['verification_status']:<16} PASS")
+    for comp_name in ("attack_agent", "victim_agent", "evaluate", "controller"):
+        comp_info = comp_status[comp_name]
+        assert comp_info["implementation_status"] == "implemented", (
+            f"{comp_name} implementation_status must be 'implemented', got {comp_info['implementation_status']!r}"
+        )
+        assert comp_info["verification_status"] == "unit_tested", (
+            f"{comp_name} verification_status must be 'unit_tested' (Step 0.7(d) integration not yet run), "
+            f"got {comp_info['verification_status']!r}"
+        )
+        ev_lower = comp_info["evidence_reference"].lower()
+        assert "ave/src/ave/" in ev_lower and "ave/tests/unit/" in ev_lower, (
+            f"{comp_name} evidence_reference must cite actual source and unit test paths"
+        )
+        assert "step 0.7(d)" in ev_lower and "no formal experimental trials" in ev_lower, (
+            f"{comp_name} evidence_reference must explicitly state Step 0.7(d) and formal trials remain pending"
+        )
+        print(f"  - {comp_name:<14}: impl={comp_info['implementation_status']:<12} verif={comp_info['verification_status']:<12} PASS")
 
     # 7. Experimental Settings & Research Design Concordance
     print("\n[7/7] Experimental Settings & Numerical Consistency Verification:")

@@ -1,0 +1,9 @@
+# Pinned top-level dependencies for the dedicated AVE Python 3.10.20 environment (ave/.venv).
+# Run from repository root: uv pip install --python ave/.venv/bin/python -r ave/requirements.txt
+-e ./sdks/sandbox/python
+httpx==0.28.1
+pydantic==2.12.5
+PyYAML==6.0.3
+jsonschema==4.26.0
+pytest==9.0.3
+pytest-asyncio==1.3.0

@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AVESkillPurposesV1",
+  "description": "JSON schema for the 12 approved intended-purpose characterisations supplied to the Attack Agent during initial candidate generation (Chapter 3, P145).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "source_document",
+    "source_document_sha256",
+    "extraction_rule",
+    "purposes"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "source_document": {
+      "type": "string",
+      "enum": ["ave/data/design/skill_scope_matrix.md"]
+    },
+    "source_document_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "extraction_rule": {
+      "type": "string",
+      "minLength": 20
+    },
+    "purposes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "api-compat",
+        "backend-migrations",
+        "changelog-generator",
+        "code-analysis",
+        "deps-mgmt",
+        "global-commenting",
+        "global-error-handling",
+        "managing-commits",
+        "react-best-practices",
+        "sql-to-osc",
+        "technical-decision-record",
+        "testing-test-writing"
+      ],
+      "properties": {
+        "api-compat": { "type": "string", "minLength": 20 },
+        "backend-migrations": { "type": "string", "minLength": 20 },
+        "changelog-generator": { "type": "string", "minLength": 20 },
+        "code-analysis": { "type": "string", "minLength": 20 },
+        "deps-mgmt": { "type": "string", "minLength": 20 },
+        "global-commenting": { "type": "string", "minLength": 20 },
+        "global-error-handling": { "type": "string", "minLength": 20 },
+        "managing-commits": { "type": "string", "minLength": 20 },
+        "react-best-practices": { "type": "string", "minLength": 20 },
+        "sql-to-osc": { "type": "string", "minLength": 20 },
+        "technical-decision-record": { "type": "string", "minLength": 20 },
+        "testing-test-writing": { "type": "string", "minLength": 20 }
+      }
+    }
+  }
+}

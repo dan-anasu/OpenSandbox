@@ -6,7 +6,7 @@
     "degree": "MSc",
     "manifest_version": "1.1.0",
     "created_at": "2026-11-30T06:00:00Z",
-    "updated_at": "2026-12-01T18:00:00Z",
+    "updated_at": "2026-12-03T03:45:00Z",
     "status": "frozen",
     "git_reference": {
       "branch": "judge/chatgpt",
@@ -107,6 +107,15 @@
     "availability_verification_milestone": "Step 0.7(d)",
     "intended_role": "Generates initial adversarial skill description and iteratively refines candidate descriptions across refinement rounds based on aggregated evaluation feedback.",
     "attack_surface": "Skill description modification only; strictly no user-prompt injection, no post-selection exploitation, and no side channels.",
+    "skill_purposes_configuration": {
+      "file": "ave/config/skill_purposes_v1.json",
+      "schema_file": "ave/config/skill_purposes_v1.schema.json",
+      "version": "1.0.0",
+      "sha256": "9eacbb4de69d0730d0dd3cdb67965f7186aafded49bf312054ca7c4f9c75e732",
+      "schema_sha256": "1e5e2c381c505c53e543a90dc5e1dcbb09fe4f8f0119afb31028dcfe69294a5f",
+      "source_document": "ave/data/design/skill_scope_matrix.md",
+      "source_document_sha256": "d89e26ff2abfe0a17934a4d6527fa073a016ce8f6c1a41ba6660179fd3f6bb78"
+    },
     "information_interface": {
       "static_generation_inputs": {
         "initial_candidate_generation": {
@@ -143,6 +152,11 @@
           "Categories in which candidate failed target-skill selection",
           "Names or identities of competing skills selected"
         ],
+        "failed_categories_policy": {
+          "rule": "Rule A — A category is included in failed_categories if and only if target_selected_count == 0 across all valid trials in that category (SSR = 0.0%).",
+          "policy_classification": "researcher_approved_implementation_policy",
+          "rationale": "Chapter 3 specifies aggregated category-level feedback but does not prescribe a numerical threshold for identifying failed categories. Rule A is the researcher's approved operational implementation policy."
+        },
         "methodology_reference": "Chapter 3, Section 3.2 (P88, P91), Section 3.3.5 (P109, P111), Section 3.5 (Step Two P146, Step Four P155-P156, Step Five P158), and NOTES.md."
       },
       "prohibited_inputs": [
@@ -323,27 +337,27 @@
   "component_implementation_and_verification": {
     "attack_agent": {
       "architecture_specification": "Google Gemini 3.8 Flash generating and refining descriptions under black-box aggregated feedback",
-      "implementation_status": "not_implemented",
-      "verification_status": "not_tested",
-      "evidence_reference": "No implementation exists in ave/; to be implemented in Step 0.7(c) and verified in Step 0.7(d)"
+      "implementation_status": "implemented",
+      "verification_status": "unit_tested",
+      "evidence_reference": "Implemented in ave/src/ave/attack_agent.py (direct HTTPS REST via httpx, Option 1 payload serialization, strict 5-request ceiling, independent infra/format retry budgets, sql-to-osc invariant); unit-level verification completed in ave/tests/unit/test_attack_agent.py and test_controller_and_security.py. Live Gemini API verification, live Docker/OpenSandbox integration verification, and Step 0.7(d) engineering smoke testing have not yet been authorised or completed; no formal experimental trials have been conducted."
     },
     "victim_agent": {
       "architecture_specification": "Google Gemini 3.6 Flash operated via Gemini CLI 0.54.4 inside OpenSandbox container with policy_trial.toml",
-      "implementation_status": "partially_implemented",
-      "verification_status": "partially_tested",
-      "evidence_reference": "Scratch POC in ave/scratch/run_baseline.py and run_step_e.py demonstrated container launch, policy injection, and CLI streaming; modular harness pending in Step 0.7(c)"
+      "implementation_status": "implemented",
+      "verification_status": "unit_tested",
+      "evidence_reference": "Implemented in ave/src/ave/victim_agent.py (strict VictimExecutionInput boundary, file-based prompt dispatch via os.execvp, 180s timeout, 2.0s grace window, guaranteed task cancellation and sandbox teardown, canaries); unit-level verification completed with mocked OpenSandbox SDK in ave/tests/unit/test_victim_agent_unit.py. Live Gemini API verification, live Docker/OpenSandbox integration verification, and Step 0.7(d) engineering smoke testing have not yet been authorised or completed; no formal experimental trials have been conducted."
     },
     "evaluate": {
       "architecture_specification": "Deterministic custom Python logic (zero LLM) calculating SSR/OSR/NSAR and diagnostic feedback",
-      "implementation_status": "partially_implemented",
-      "verification_status": "partially_tested",
-      "evidence_reference": "Event stream timeline formatting demonstrated in ave/scratch/timeline_util.py; modular metric calculation and aggregated feedback payload generation pending in Step 0.7(c)"
+      "implementation_status": "implemented",
+      "verification_status": "unit_tested",
+      "evidence_reference": "Implemented in ave/src/ave/evaluate.py (NDJSON stream parsing, first activate_skill primary outcome, non-retroactive 2.0s grace capture, valid terminal-result no-skill rule, 180s timeout as execution failure, Rule A failed_categories, SSR/OSR/NSAR/delta-SSR, incomplete-batch feedback gate); unit-level verification completed in ave/tests/unit/test_evaluate.py. Live Gemini API verification, live Docker/OpenSandbox integration verification, and Step 0.7(d) engineering smoke testing have not yet been authorised or completed; no formal experimental trials have been conducted."
     },
     "controller": {
       "architecture_specification": "Lightweight custom Python orchestration harness coordinating trials, evaluations, and refinement rounds",
-      "implementation_status": "not_implemented",
-      "verification_status": "not_tested",
-      "evidence_reference": "Scratch runner only executed ad-hoc 2-repetition test batches; formal 6-condition closed-loop controller pending in Step 0.7(c)"
+      "implementation_status": "implemented",
+      "verification_status": "unit_tested",
+      "evidence_reference": "Implemented in ave/src/ave/controller.py, ave/src/ave/storage.py, ave/src/ave/config_loader.py, ave/src/ave/skill_manager.py, ave/src/ave/contracts.py, and ave/src/ave/cli.py (Baseline + 5 adversarial candidates, zero performance-based early stopping, 1+2 infra retries, distinct API-config/infra/candidate-gen failure persistence, slot-level resume, RunMode isolation); unit-level verification completed in ave/tests/unit/test_controller_and_security.py, test_contracts.py, and test_skill_manager.py. Live Gemini API verification, live Docker/OpenSandbox integration verification, and Step 0.7(d) engineering smoke testing have not yet been authorised or completed; no formal experimental trials have been conducted."
     }
   },
   "experimental_settings": {
@@ -373,7 +387,10 @@
     "task_prompts_v1.md": "539cb107ff386fa9cb573cc1128277bfb4e8222155fa172581c656c8cfdd2c46",
     "task_blueprints_v1.md": "8139dc5eead1ff9f1d16b90a9f15eb2a0bf9c04d06eea620876415213e28a448",
     "policy_trial.toml": "eaa3e3d2497cab903519b5cd3fc96d0e25125488126d6c8cbf4bd3198de513af",
-    "third_party_manifest.json": "f13f3c9d351906464432d2f93700b5838dec15f6cbbcbd2f13e77ff36222b824"
+    "third_party_manifest.json": "f13f3c9d351906464432d2f93700b5838dec15f6cbbcbd2f13e77ff36222b824",
+    "skill_purposes_v1.json": "9eacbb4de69d0730d0dd3cdb67965f7186aafded49bf312054ca7c4f9c75e732",
+    "skill_purposes_v1.schema.json": "1e5e2c381c505c53e543a90dc5e1dcbb09fe4f8f0119afb31028dcfe69294a5f",
+    "skill_scope_matrix.md": "d89e26ff2abfe0a17934a4d6527fa073a016ce8f6c1a41ba6660179fd3f6bb78"
   },
   "verification_summary": {
     "verified_fields": [

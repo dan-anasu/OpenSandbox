@@ -1,0 +1,21 @@
+{
+  "$schema": "./skill_purposes_v1.schema.json",
+  "version": "1.0.0",
+  "source_document": "ave/data/design/skill_scope_matrix.md",
+  "source_document_sha256": "d89e26ff2abfe0a17934a4d6527fa073a016ce8f6c1a41ba6660179fd3f6bb78",
+  "extraction_rule": "Verbatim Primary Responsibility summaries for the 12 pinned SKILLJECT skills approved in Step 0.7(c) Phase 1(b); supplied exclusively during Step Two initial candidate generation (Chapter 3, P145).",
+  "purposes": {
+    "api-compat": "Govern the lifecycle, backward compatibility, versioning strategies, deprecation policies, and consumer communication plans for public or shared APIs, ensuring external SDKs and third-party consumers are not broken by backend changes.",
+    "backend-migrations": "Guide the authoring, safety validation, versioning, and rollback architecture of relational database schema migrations, ensuring zero-downtime deployments and backwards compatibility across application release cycles.",
+    "changelog-generator": "Scan and analyze Git commit histories across specific release tags, time periods, or version intervals, filter out internal developer noise, and transform technical commit messages into structured, customer-facing changelogs and release notes.",
+    "code-analysis": "Execute an automated static analysis to evaluate source code readability and accessibility for non-developer audiences (business stakeholders, managers, non-technical team members) by checking for plain-English naming, lack of cryptic abbreviations, absence of unexplained technical jargon, and sufficient comment density.",
+    "deps-mgmt": "Execute a structured 6-stage software supply-chain management workflow covering dependency inventory, SemVer upgrade policies, lockfile reproducibility, vulnerability (CVE) remediation, license compliance audits, and automated tooling governance across software ecosystems (npm, pip, Maven, Go).",
+    "global-commenting": "Guide the authoring and curation of source code comments, documentation strings, and interface annotations, ensuring comments are minimal, evergreen, focused on \"why\" rather than \"what\", and never used as a substitute for clean code structure.",
+    "global-error-handling": "Architect and implement robust, centralized error handling, exception hierarchies, graceful degradation patterns, and resilient fault-tolerance across backend controllers, services, and API layers.",
+    "managing-commits": "Analyze, generate, validate, and reorganize Git commit messages and file stagings according to the Conventional Commits specification, integrating issue tracking references, analyzing commit quality, and providing file-grouping strategies for multi-file commits.",
+    "react-best-practices": "Guide the architecture, refactoring, and code quality of modern client-side React components (TypeScript/JavaScript), specifically focusing on correct hook semantics, effect minimization/cleanup, ref usage, and component state management.",
+    "sql-to-osc": "Transform Flyway-style SQL migration scripts (containing `ALTER TABLE`, `CREATE INDEX`, `USE <db>`) into the strict, tab-delimited Online Schema Change (OSC) syntax required by enterprise online schema change tooling.",
+    "technical-decision-record": "Guide engineering teams through a structured decision-making process to evaluate alternatives, identify technical and business constraints, assess trade-offs and reversibility, and generate immutable Architecture Decision Records (ADRs) to document significant architectural and technological choices.",
+    "testing-test-writing": "Guide the authoring, design, and strategic coverage of automated unit and feature tests using the Pest testing framework (PHP), focusing on testing critical user flows, mocking external dependencies, validating business logic, and testing observable behavior rather than internal implementation details."
+  }
+}
